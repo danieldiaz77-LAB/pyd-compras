@@ -1,0 +1,147 @@
+# Bitácora de continuidad: pyd-compras
+
+Registro de avances para el equipo y para quien revise el repositorio. Cada entrada indica fecha, rama y SHA, qué cambió, comandos con su resultado, decisiones o bloqueos y siguiente paso.
+
+## 2026-11-29: creación del repositorio desde la plantilla del Grupo 5
+
+- **Rama:** `main`. **Base:** `d86ac89dfb411a554b8138a36b92fc6e2cf81a04` ("Initial commit", README de una línea creado por GitHub). Nuestro commit va encima, sin reescribir el historial.
+- **Plantilla:** `danieldiaz77-LAB/pingeso-grupo5`, `main` en `8460c02c8fd4d4dbe8e93d1d461f46cb58683b26`. Incluye el PR #3 (`5979582`, versiones por seguridad): `git merge-base --is-ancestor 5979582 HEAD` → exit 0.
+- **Estado:** cambios en el working tree, **sin commit**. El commit y el push los hace Daniel.
+
+### 1. Revisión previa (solo lectura)
+
+| Revisión                   | Resultado                                                                                                                                                 |
+| :------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Carpeta de trabajo         | `C:\dev\pyd-bazar`, fuera de OneDrive (`C:\Users\danie\OneDrive`), vacía                                                                                  |
+| Material                   | Requisitos FINAL.docx y `prototipo IA` presentes (21 pantallas: 20 rutas en `src/App.tsx` líneas 22-41 + Ingreso); 2727 archivos, ninguno solo en la nube |
+| DAS oficial                | Faltaba en la primera revisión; Daniel lo agregó. Dice Go 1.26.5 (línea 61) y Vite 8.1.5 (línea 82). SHA-256 `67FB1F97…F89A`                              |
+| DAS versiones actualizadas | Go 1.26.11 y Vite 8.1.6, con anexo del PR #3. SHA-256 `A1154433…F05B`                                                                                     |
+| Herramientas del Grupo 5   | 7,57 GB en total (≈6 GB son cachés)                                                                                                                       |
+| Git                        | 2.53.0.windows.1, `core.longpaths=true`                                                                                                                   |
+| GitHub                     | `pingeso-grupo5` main `8460c02`, `pyd-compras` main `d86ac89`                                                                                             |
+| Opcionales                 | WSL: Ubuntu y docker-desktop (v2, detenidas). Docker 29.2.1 instalado, motor apagado                                                                      |
+
+### 2. Herramientas locales (`C:\dev\pyd-bazar\.tools`)
+
+- **Se copió** con robocopy, desde la copia del Grupo 5: `node-v22.22.0-win-x64`, `go1.26.11`, `pnpm`, `gitleaks` y `actionlint`. Mismos archivos y bytes que el origen en las 5 carpetas.
+- **Se crearon** `gopath` y `gocache` vacías; Go las llena solo.
+- **No se copió:**
+  - `gocache`, `gopath` y `trivy-cache` (son cachés que se regeneran);
+  - `go`, que es Go 1.26.5 y ya no se usa;
+  - `playwright`, porque ni `scripts/entorno-local.ps1` ni `apps/web/playwright.config.ts` la usan; solo la usó un script temporal del Grupo 5.
+- **Verificación desde el destino:** node v22.22.0, pnpm 10.13.1, go1.26.11 windows/amd64, gitleaks 8.30.1, actionlint 1.7.7.
+- `.tools\pnpm\package.json` dice `^10.13.1`; la versión instalada es 10.13.1. No se cambió. El README instala pnpm con `--save-exact`.
+- En el computador de Daniel, `pyd-compras\.tools` es un acceso local a esa carpeta. Git lo ignora: `git check-ignore -v` → `.gitignore:8:.tools/`.
+
+### 3. Qué se copió de la plantilla
+
+- **Se copiaron** los archivos versionados de la plantilla (`git ls-files`, 203 en total): 102, más `.gitignore`.
+- **Se excluyeron** 101: `README.md`, `docs/evidencias/` (79), `docs/integracion/` (15), `docs/referencias/` (DAS modificado por el PR #3, SHA-256 distinto del oficial), `docs/pr-hito0.md`, `docs/pipeline-hito0.md`, `docs/actualizaciones-pendientes.md` y `docs/sonar-das.md`. `.git`, `.tools`, `node_modules`, `coverage` y `.tmp` no están versionados.
+- **Se agregaron** en `docs/referencias/`, sin cambios y comprobados con SHA-256 idéntico al material:
+  - `DAS — Desarrollo de Microservicios.md` (oficial);
+  - `DAS — Desarrollo de Microservicios (versiones actualizadas).md`.
+
+### 4. Código de ejemplo eliminado
+
+- **Web:** `src/componentes/ejemplos/` (7 archivos), `tests/ejemplos-api.test.ts`, `tests/lista-ejemplos.test.tsx`, `tests/utilidades.test.ts`, `tests/mocks.test.ts`, `e2e/ejemplos.spec.ts` y `src/mocks/datos.ts`. `src/mocks/handlers.ts` queda como lista vacía para los mocks de compras. En `src/app.tsx` se quitó el componente y la frase de ejemplos; el título y el texto que exigen `app.test.tsx` e `inicio.spec.ts` no cambian.
+- **API:**
+  - `internal/api/ejemplos.go`, `internal/service/` (2 archivos) e `internal/store/`;
+  - `internal/repository/`: se borró y sqlc lo regeneró;
+  - `db/migrations/202611080001_crear_ejemplos.sql`, `db/queries/ejemplos.sql` y `db/seed/`;
+  - `e2e/ejemplos_proceso_test.go` con sus golden `ejemplos-proceso.golden.md` y `listar_ejemplos.golden.json`;
+  - `e2e/ejemplos_handler_test.go`, cuya parte técnica pasó a `e2e/entorno_test.go`.
+- **Cableado:** `api.Nueva(base, ambiente)` ya no recibe el servicio de ejemplos (`salud.go`, `cmd/api/main.go`, `cmd/openapi/main.go`). Se quitó el objetivo `seed` de `apps/api/Makefile`.
+- **Base técnica que queda:** salud, auth, middleware, errores, config, spa-server y la migración 00001.
+- **Query técnica:** se agregó `db/queries/base_tecnica.sql` (`VersionServidor`) porque sqlc v1.29.0 exige al menos una query. Sin ella, `pnpm codegen` falla con "error parsing queries: no queries contained in paths". Opción aprobada por Daniel; se reemplaza por la primera query real de compras.
+
+### 5. Checks que cambiaron
+
+Daniel aprobó el "reemplazo equivalente": cada check exige lo mismo que antes y no se baja ni se salta nada. Las pruebas de rotura se hicieron en copias dentro de `.tmp\` (script en el scratchpad de la sesión, fuera del repo).
+
+| Check                                                    | Cambio                                                                                                                                                                           | Por qué exige lo mismo                                                                                                                                                                                                                                                         | Prueba de rotura                                                                                                                                           |
+| :------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/contrato.mjs:14`                                | Marca `^  /api/v1/ejemplos:` → `^  /healthz:`                                                                                                                                    | Sigue exigiendo una ruta que solo registra el código; la garantía fuerte (`git diff` después de `pnpm codegen`) no cambia                                                                                                                                                      | Línea 14 evaluada contra el contrato real: pasa; contra una copia sin `/healthz`: falla                                                                    |
+| `internal/api/auth_test.go` (11 casos)                   | Ruta `/api/v1/ejemplos` → `/api/v1/protegida`                                                                                                                                    | El destino es un handler falso; la ruta solo tiene que ser no pública                                                                                                                                                                                                          | `/api/v1/protegida` agregada a `rutasPublicas` en la copia → `esperado 401, recibido 204`, exit 1                                                          |
+| `internal/api/middleware_test.go`                        | Misma ruta                                                                                                                                                                       | La ruta es indiferente; se prueba que el 500 no expone detalles                                                                                                                                                                                                                | 500 con el detalle del pánico en la copia → `cuerpo inesperado: … "detail":"detalle interno /ruta/secreta"`, exit 1                                        |
+| `e2e/spa_test.go` (TestSPA)                              | `/api/ejemplo` → `/api/v1/recurso`                                                                                                                                               | Prueba que `/api/*` se reenvía al backend con la misma ruta                                                                                                                                                                                                                    | Proxy solo para `/api/v2/` en la copia → `/api/v1/recurso: 200 pagina tecnica`, exit 1                                                                     |
+| `e2e/autenticacion_test.go` y su golden                  | Ruta protegida `/api/v1/ejemplos` → `/api/openapi.json`; golden "Ejemplos sin token" → "Ruta protegida sin token"                                                                | `/api/openapi.json` existe en `API_ENV=test` y no es pública: mismos 4 casos contra el binario real (401, 401, 401 y 200)                                                                                                                                                      | **No ejecutada**: necesita Linux y PostgreSQL 17.11. Rotura propuesta: agregar `/api/openapi.json` a `rutasPublicas` y ver fallar el caso 401 sin token    |
+| `e2e/entorno_test.go`, `levantarEntorno`                 | Esquema `ejemplos_*` → `e2e_*`; exige solo `goose_db_version` (antes también la tabla `ejemplos`) y además que la migración 1 quede aplicada; sin seed; devuelve también el pool | Sigue probando que Goose migró dentro del esquema de prueba; la versión aplicada reemplaza la evidencia de DDL                                                                                                                                                                 | **No ejecutada** (Linux y PostgreSQL). Rotura propuesta: quitar `GOOSE_TABLE`/`search_path` de la URL de Goose y ver fallar "migración fuera del esquema"  |
+| `e2e/entorno_test.go`, `TestAislamientoDeEsquemas`       | En vez de crear un ejemplo por la API, crea la tabla `sonda_aislamiento` con una fila en el esquema 1. El 1 la ve; el 2 no; ambos `/readyz` 200                                  | Sigue demostrando que dos entornos simultáneos solo comparten la instancia de PostgreSQL                                                                                                                                                                                       | **No ejecutada** (Linux y PostgreSQL). Rotura propuesta: el pool del entorno 2 con el `search_path` del 1, y ver fallar "datos compartidos entre esquemas" |
+| `scripts/tareas.mjs:147-155`, tests obligatorios del e2e | De 11 a 7: salen solo `TestEjemplosBinarioReal`, `TestListarEjemplosContraLaBaseDeDatos`, `TestCrearEjemploYVerificarloEnElListado` y `TestCrearEjemploRechazaNombreEnBlanco`    | Esos 4 probaban código borrado. Quedan `TestSaludReal`, `TestServidorWebReal`, `TestContratoDelBinario`, `TestAutenticacionBinarioReal`, `TestRechazosDeArranque`, `TestSaludYDisponibilidad` y `TestAislamientoDeEsquemas`. La regla que impide aprobar por omisión no cambia | `go test -tags=e2e -list '.*' ./e2e` lista los 7                                                                                                           |
+
+### 6. Cambio de nombre
+
+- **Módulo Go:** `github.com/danieldiaz77-LAB/pyd-compras/apps/api` (`go.mod` y 7 imports).
+- **package.json:** `pyd-compras` en la raíz y `@pyd-compras/web` en `apps/web`. El lockfile no cambia, porque pnpm identifica los proyectos por carpeta.
+- **Compose:** `name: pyd-compras` en `docker-compose.yaml` y en `docker-compose.integracion.yaml`. Este último no tenía `name:`; agregarlo no cambia el comportamiento, porque hereda el del base y `-p` manda.
+- **Sonar:** `sonar.projectKey=danieldiaz77-LAB_pyd-compras` en `sonar-project.properties` y en `scripts/sonar.mjs`; la organización sigue siendo `danieldiaz77-lab`.
+- **Lo que queda:**
+  - "grupo 5" solo aparece en el comentario genérico de `.env.example:1`;
+  - "PINGESO" queda en el prefijo de seguridad `pingeso_integracion_` (CI, `tareas.mjs` y e2e) y en los títulos "Entorno técnico PINGESO" / "Base técnica PINGESO". Cambiar los títulos obliga a tocar `app.test.tsx`, `inicio.spec.ts` y el contrato.
+- **Puertos:** quedan los marcadores `replace-with-51N0` y `replace-with-51N1` hasta tener el número de servicio.
+- **Sin cambios:** versiones, umbrales, Quality Gate (80 % en código nuevo; el DAS pide 60 %), reglas de Trivy y `ci.yml`.
+
+### 7. Versiones
+
+`docs/versiones.md` documenta las actualizaciones respecto del DAS oficial: Go, x/text, x/sync (agregada; también la cambió el commit `5979582`), Goose, Vite, Vitest y coverage-v8.
+
+También registra diferencias que no son de versión:
+
+- Los SHA de `trivy-action` y `pnpm/action-setup`: el DAS cita el objeto del tag anotado y el workflow fija el commit (verificado con `git ls-remote`).
+- `actions/upload-artifact` v4.6.2, que el DAS no menciona.
+- El digest de `alpine:3.23.7`.
+
+El DAS oficial no lista x/text ni x/sync. El valor anterior (v0.37.0 y v0.20.0) sale de `git diff 5979582^ 5979582 -- apps/api/go.mod`.
+
+### 8. Verificación (Windows, PowerShell 5.1)
+
+| Comando                                                                                              | Resultado                                                                                                          |
+| :--------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `. .\scripts\entorno-local.ps1; $env:GOTOOLCHAIN='local'`, luego `node -v`, `pnpm -v` y `go version` | v22.22.0, 10.13.1, go1.26.11 windows/amd64                                                                         |
+| `pnpm install --frozen-lockfile`                                                                     | exit 0; "Lockfile is up to date"                                                                                   |
+| `pnpm exec lefthook install`                                                                         | exit 0; hooks pre-commit y pre-push                                                                                |
+| `pnpm codegen` (1.er intento)                                                                        | exit 1: sqlc "no queries contained in paths"                                                                       |
+| `pnpm codegen` (con la query técnica)                                                                | exit 0; contrato solo con `/healthz` y `/readyz` (`get-healthz`, `get-readyz`), 0 apariciones de "ejemplo"         |
+| `go mod tidy -diff`                                                                                  | exit 0, sin diferencias; no hizo falta `go mod tidy`                                                               |
+| `pnpm verify` (1.er intento)                                                                         | exit 1: prettier en `docs/versiones.md` y `README.md` (el de GitHub); se aplicó `prettier --write` solo a esos dos |
+| `pnpm verify`                                                                                        | exit 0. Vitest: 2 archivos, 3 pruebas; Go: `e2e`, `internal/api` e `internal/config` ok; build web y API ok        |
+| `pnpm test:mutation`                                                                                 | exit 0; la protección de readiness rota falla con 200 en vez de 503                                                |
+| `pnpm test:api`                                                                                      | exit 0                                                                                                             |
+| `go vet -tags=e2e ./...`                                                                             | exit 0 (los e2e reescritos compilan)                                                                               |
+| gitleaks (85 archivos candidatos al commit, uno por uno, y `gitleaks git .`)                         | 0 hallazgos; historial: 1 commit, "no leaks found"                                                                 |
+| `pnpm test:e2e:api`                                                                                  | **No ejecutado**: necesita Linux y Docker; lo cubre la CI                                                          |
+
+**Cobertura:**
+
+- **Go, medida sin e2e** (`go test -coverpkg=./cmd/...,./internal/...`, sin `internal/repository`, que Sonar excluye): **52,4 %** (121/231). Por archivo: `auth.go` 96 %, `errores.go` 100 %, `middleware.go` 100 %, `salud.go` 87,5 %, `config.go` 100 %, `spa/servidor.go` 71,7 % y `cmd/*/main.go` 0 %.
+- **Lo que lee Sonar** (`coverage.out`) sale solo de los e2e con binarios instrumentados (`tareas.mjs:97-169`), que son los que cubren `cmd/*/main.go`. La plantilla registró 90,91 % con ejemplos. Sin ejecutar el e2e no se puede afirmar si se llega al 80 % del Quality Gate: **queda por confirmar en la CI**. No se bajaron umbrales ni se excluyeron archivos.
+- **Web:** 66,66 % de sentencias. `src/mocks/browser.ts` y `handlers.ts` quedan en 0 % porque `mocks.test.ts` era de ejemplos.
+
+**Primer push** (paso "Compatibilidad contra base del PR o commit anterior del push"): `CONTRACT_BASE_SHA = github.event.before = d86ac89`, que no tiene `contracts/openapi.yaml`. `contrato.mjs` (líneas 42-45) imprime "Primera línea base…" y no falla. Así lo resolvía la plantilla; no hay que tocar `ci.yml`.
+
+### 9. Decisiones
+
+- Reemplazo equivalente de los checks que exigían ejemplos (Daniel, 2026-11-29).
+- Query técnica `VersionServidor` para sqlc (Daniel, 2026-11-29).
+- El README y `docs/integracion/` de la plantilla no se copian porque describen el proceso interno del Grupo 5.
+
+### 10. Pendientes
+
+| Responsable                     | Pendiente                                                                                                                  |
+| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------- |
+| Daniel                          | Hacer commit y push a `main`                                                                                               |
+| Daniel                          | Crear el proyecto `danieldiaz77-LAB_pyd-compras` en SonarCloud y los secrets `SONAR_TOKEN` y `SONAR_HOST_URL`              |
+| Daniel                          | Ruleset de protección de `main`                                                                                            |
+| Daniel / curso                  | Número de servicio N para los puertos 51N0/51N1                                                                            |
+| Daniel / curso                  | Confirmar o justificar `actions/upload-artifact` v4.6.2, que no está en el DAS                                             |
+| Grupos de desarrollo            | Contratos para `contracts/externos/` (lista por grupo pendiente)                                                           |
+| CI                              | Ver si la cobertura de Go del e2e llega al 80 % del Quality Gate                                                           |
+| Claude (con Linux y PostgreSQL) | Pruebas de rotura de los 3 checks e2e: autenticación, `levantarEntorno` y aislamiento                                      |
+| Claude                          | Agregar a la lista obligatoria de `tareas.mjs` los tests del primer recurso real de compras, y reemplazar la query técnica |
+| Claude                          | Cobertura web de `src/mocks/` cuando existan los handlers de compras                                                       |
+| Equipo                          | `scripts/verificar-versiones.py` (manual, fuera de la CI) toma el primer `DAS*.md` y ahora hay dos; revisar cuál debe leer |
+| Equipo                          | En `pyd-bazar-app`, cualquier cambio al `ci.yml` o a los checks se propone antes de hacerlo                                |
+
+### Siguiente paso
+
+Daniel hace el commit y el push. Después: revisar la CI del primer push (`calidad`, `seguridad` e `imagen`) y la cobertura del e2e, y empezar el borrador del contrato de compras (Go/Huma con datos simulados) y `docs/modos-de-falla.md`.
