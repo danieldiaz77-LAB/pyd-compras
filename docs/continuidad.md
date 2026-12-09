@@ -218,3 +218,33 @@ Toda subida de versión va en un PR propio, con aprobación y justificada respec
 
 1. Daniel hace commit, push y el PR; después del merge, cierra los 18 PR abiertos de Dependabot y borra sus ramas con `gh pr close --delete-branch`.
 2. Mismo cambio en `pyd-eventos`.
+## 2026-12-09: parche de Alpine en la imagen migrate
+
+- **Rama:** `fix/parche-alpine-migrate`, creada desde `main` en `5b2c202` (igual a `origin/main`).
+- **Problema:** en el PR #23 falla el check `imagen`, en el paso "Trivy migrate". La base `alpine:3.23.7` trae 7 hallazgos HIGH con arreglo disponible:
+  - `busybox`, `busybox-binsh` y `ssl_client` 1.37.0-r30 → corregidos en 1.37.0-r31 (CVE-2026-140044);
+  - `libcrypto3` y `libssl3` 3.5.9-r0 → corregidos en 3.5.10-r0 (CVE-2026-107494 y CVE-2026-124709).
+
+  No tiene relación con el cambio del PR #23: pasaría igual en `main`.
+
+- **Decisión:** mantener `alpine:3.23.7` con su digest y actualizar solo esos 5 paquetes, con versiones fijas, desde la rama v3.23. El Grupo 5 (`PINGESO-EJECU/ejecu-ranking-grupo5`, commit `b361653`) subió a `alpine:3.24.4`; aquí no hizo falta cambiar de base.
+- **Qué cambió:**
+  - `apps/api/Dockerfile.migrate`: bajo el `FROM` de runtime, `RUN apk add --no-cache busybox=1.37.0-r31 busybox-binsh=1.37.0-r31 ssl_client=1.37.0-r31 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0`, con un comentario. Va antes de `USER 65532:65532`, porque `apk` necesita root.
+  - `docs/versiones.md`: fila "Paquetes de Alpine en la imagen migrate" en "Actualizaciones".
+  - Esta bitácora: "prototipo" y responsables de los pendientes del 29/11, igual que en el PR #23.
+
+### Verificación (Windows, Docker 29.2.1, contenedores temporales con `--rm`)
+
+| Comando                                                                                                                                  | Resultado                                                                                                                                                 |
+| :--------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docker run --rm alpine:3.23.7@sha256:ff7f0c72… sh -c "apk update -q && apk policy busybox busybox-binsh ssl_client libcrypto3 libssl3"` | Instaladas 1.37.0-r30 y 3.5.9-r0; disponibles 1.37.0-r31 y 3.5.10-r0 en `https://dl-cdn.alpinelinux.org/alpine/v3.23/main`                                |
+| hadolint v2.15.1 (`--failure-threshold error`, como en la CI)                                                                            | exit 0, sin avisos                                                                                                                                        |
+| `docker build --pull -f apps/api/Dockerfile.migrate -t pyd-compras-migrate:parche .`                                                     | exit 0                                                                                                                                                    |
+| `apk list --installed` dentro de la imagen                                                                                               | `busybox`, `busybox-binsh` y `ssl_client` 1.37.0-r31; `libcrypto3` y `libssl3` 3.5.10-r0; la imagen corre como `uid=65532`                                |
+| Trivy 0.76.1 `image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1` (sobre `docker save` de la imagen)   | exit 0: 0 vulnerabilidades en Alpine y en `goose` (el primer intento cortó por tiempo; se repitió con `--timeout 20m`)                                    |
+| Prueba de rotura: el mismo Trivy sobre la base `alpine:3.23.7` sin el parche                                                             | exit 1: los 7 HIGH de la CI (CVE-2026-140044 en `busybox`, `busybox-binsh` y `ssl_client`; CVE-2026-107494 y CVE-2026-124709 en `libcrypto3` y `libssl3`) |
+
+### Siguiente paso
+
+1. Daniel hace commit, push y el PR; cuando esté en `main`, el PR #23 se actualiza con `main` y su check `imagen` debería pasar.
+2. Mismo parche en `pyd-eventos`.
