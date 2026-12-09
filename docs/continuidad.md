@@ -10,16 +10,16 @@ Registro de avances para el equipo y para quien revise el repositorio. Cada entr
 
 ### 1. Revisión previa (solo lectura)
 
-| Revisión                   | Resultado                                                                                                                                                 |
-| :------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Carpeta de trabajo         | `C:\dev\pyd-bazar`, fuera de OneDrive (`C:\Users\danie\OneDrive`), vacía                                                                                  |
-| Material                   | Requisitos FINAL.docx y `prototipo IA` presentes (21 pantallas: 20 rutas en `src/App.tsx` líneas 22-41 + Ingreso); 2727 archivos, ninguno solo en la nube |
-| DAS oficial                | Faltaba en la primera revisión; Daniel lo agregó. Dice Go 1.26.5 (línea 61) y Vite 8.1.5 (línea 82). SHA-256 `67FB1F97…F89A`                              |
-| DAS versiones actualizadas | Go 1.26.11 y Vite 8.1.6, con anexo del PR #3. SHA-256 `A1154433…F05B`                                                                                     |
-| Herramientas del Grupo 5   | 7,57 GB en total (≈6 GB son cachés)                                                                                                                       |
-| Git                        | 2.53.0.windows.1, `core.longpaths=true`                                                                                                                   |
-| GitHub                     | `pingeso-grupo5` main `8460c02`, `pyd-compras` main `d86ac89`                                                                                             |
-| Opcionales                 | WSL: Ubuntu y docker-desktop (v2, detenidas). Docker 29.2.1 instalado, motor apagado                                                                      |
+| Revisión                   | Resultado                                                                                                                                              |
+| :------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Carpeta de trabajo         | `C:\dev\pyd-bazar`, fuera de OneDrive (`C:\Users\danie\OneDrive`), vacía                                                                               |
+| Material                   | Requisitos FINAL.docx y `prototipo` presentes (21 pantallas: 20 rutas en `src/App.tsx` líneas 22-41 + Ingreso); 2727 archivos, ninguno solo en la nube |
+| DAS oficial                | Faltaba en la primera revisión; Daniel lo agregó. Dice Go 1.26.5 (línea 61) y Vite 8.1.5 (línea 82). SHA-256 `67FB1F97…F89A`                           |
+| DAS versiones actualizadas | Go 1.26.11 y Vite 8.1.6, con anexo del PR #3. SHA-256 `A1154433…F05B`                                                                                  |
+| Herramientas del Grupo 5   | 7,57 GB en total (≈6 GB son cachés)                                                                                                                    |
+| Git                        | 2.53.0.windows.1, `core.longpaths=true`                                                                                                                |
+| GitHub                     | `pingeso-grupo5` main `8460c02`, `pyd-compras` main `d86ac89`                                                                                          |
+| Opcionales                 | WSL: Ubuntu y docker-desktop (v2, detenidas). Docker 29.2.1 instalado, motor apagado                                                                   |
 
 ### 2. Herramientas locales (`C:\dev\pyd-bazar\.tools`)
 
@@ -127,21 +127,52 @@ El DAS oficial no lista x/text ni x/sync. El valor anterior (v0.37.0 y v0.20.0) 
 
 ### 10. Pendientes
 
-| Responsable                     | Pendiente                                                                                                                  |
-| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------- |
-| Daniel                          | Hacer commit y push a `main`                                                                                               |
-| Daniel                          | Crear el proyecto `danieldiaz77-LAB_pyd-compras` en SonarCloud y los secrets `SONAR_TOKEN` y `SONAR_HOST_URL`              |
-| Daniel                          | Ruleset de protección de `main`                                                                                            |
-| Daniel / curso                  | Número de servicio N para los puertos 51N0/51N1                                                                            |
-| Daniel / curso                  | Confirmar o justificar `actions/upload-artifact` v4.6.2, que no está en el DAS                                             |
-| Grupos de desarrollo            | Contratos para `contracts/externos/` (lista por grupo pendiente)                                                           |
-| CI                              | Ver si la cobertura de Go del e2e llega al 80 % del Quality Gate                                                           |
-| Claude (con Linux y PostgreSQL) | Pruebas de rotura de los 3 checks e2e: autenticación, `levantarEntorno` y aislamiento                                      |
-| Claude                          | Agregar a la lista obligatoria de `tareas.mjs` los tests del primer recurso real de compras, y reemplazar la query técnica |
-| Claude                          | Cobertura web de `src/mocks/` cuando existan los handlers de compras                                                       |
-| Equipo                          | `scripts/verificar-versiones.py` (manual, fuera de la CI) toma el primer `DAS*.md` y ahora hay dos; revisar cuál debe leer |
-| Equipo                          | En `pyd-bazar-app`, cualquier cambio al `ci.yml` o a los checks se propone antes de hacerlo                                |
+| Responsable                        | Pendiente                                                                                                                  |
+| :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| Daniel                             | Hacer commit y push a `main`                                                                                               |
+| Daniel                             | Crear el proyecto `danieldiaz77-LAB_pyd-compras` en SonarCloud y los secrets `SONAR_TOKEN` y `SONAR_HOST_URL`              |
+| Daniel                             | Ruleset de protección de `main`                                                                                            |
+| Daniel / curso                     | Número de servicio N para los puertos 51N0/51N1                                                                            |
+| Daniel / curso                     | Confirmar o justificar `actions/upload-artifact` v4.6.2, que no está en el DAS                                             |
+| Grupos de desarrollo               | Contratos para `contracts/externos/` (lista por grupo pendiente)                                                           |
+| CI                                 | Ver si la cobertura de Go del e2e llega al 80 % del Quality Gate                                                           |
+| Daniel (CI con Linux y PostgreSQL) | Pruebas de rotura de los 3 checks e2e: autenticación, `levantarEntorno` y aislamiento                                      |
+| Daniel                             | Agregar a la lista obligatoria de `tareas.mjs` los tests del primer recurso real de compras, y reemplazar la query técnica |
+| Daniel                             | Cobertura web de `src/mocks/` cuando existan los handlers de compras                                                       |
+| Equipo                             | `scripts/verificar-versiones.py` (manual, fuera de la CI) toma el primer `DAS*.md` y ahora hay dos; revisar cuál debe leer |
+| Equipo                             | En `pyd-bazar-app`, cualquier cambio al `ci.yml` o a los checks se propone antes de hacerlo                                |
 
 ### Siguiente paso
 
 Daniel hace el commit y el push. Después: revisar la CI del primer push (`calidad`, `seguridad` e `imagen`) y la cobertura del e2e, y empezar el borrador del contrato de compras (Go/Huma con datos simulados) y `docs/modos-de-falla.md`.
+
+## 2026-12-09: parche de Alpine en la imagen migrate
+
+- **Rama:** `fix/parche-alpine-migrate`, creada desde `main` en `5b2c202` (igual a `origin/main`).
+- **Problema:** en el PR #23 falla el check `imagen`, en el paso "Trivy migrate". La base `alpine:3.23.7` trae 7 hallazgos HIGH con arreglo disponible:
+  - `busybox`, `busybox-binsh` y `ssl_client` 1.37.0-r30 → corregidos en 1.37.0-r31 (CVE-2026-140044);
+  - `libcrypto3` y `libssl3` 3.5.9-r0 → corregidos en 3.5.10-r0 (CVE-2026-107494 y CVE-2026-124709).
+
+  No tiene relación con el cambio del PR #23: pasaría igual en `main`.
+
+- **Decisión:** mantener `alpine:3.23.7` con su digest y actualizar solo esos 5 paquetes, con versiones fijas, desde la rama v3.23. El Grupo 5 (`PINGESO-EJECU/ejecu-ranking-grupo5`, commit `b361653`) subió a `alpine:3.24.4`; aquí no hizo falta cambiar de base.
+- **Qué cambió:**
+  - `apps/api/Dockerfile.migrate`: bajo el `FROM` de runtime, `RUN apk add --no-cache busybox=1.37.0-r31 busybox-binsh=1.37.0-r31 ssl_client=1.37.0-r31 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0`, con un comentario. Va antes de `USER 65532:65532`, porque `apk` necesita root.
+  - `docs/versiones.md`: fila "Paquetes de Alpine en la imagen migrate" en "Actualizaciones".
+  - Esta bitácora: "prototipo" y responsables de los pendientes del 29/11, igual que en el PR #23.
+
+### Verificación (Windows, Docker 29.2.1, contenedores temporales con `--rm`)
+
+| Comando                                                                                                                                  | Resultado                                                                                                                                                 |
+| :--------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docker run --rm alpine:3.23.7@sha256:ff7f0c72… sh -c "apk update -q && apk policy busybox busybox-binsh ssl_client libcrypto3 libssl3"` | Instaladas 1.37.0-r30 y 3.5.9-r0; disponibles 1.37.0-r31 y 3.5.10-r0 en `https://dl-cdn.alpinelinux.org/alpine/v3.23/main`                                |
+| hadolint v2.15.1 (`--failure-threshold error`, como en la CI)                                                                            | exit 0, sin avisos                                                                                                                                        |
+| `docker build --pull -f apps/api/Dockerfile.migrate -t pyd-compras-migrate:parche .`                                                     | exit 0                                                                                                                                                    |
+| `apk list --installed` dentro de la imagen                                                                                               | `busybox`, `busybox-binsh` y `ssl_client` 1.37.0-r31; `libcrypto3` y `libssl3` 3.5.10-r0; la imagen corre como `uid=65532`                                |
+| Trivy 0.76.1 `image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1` (sobre `docker save` de la imagen)   | exit 0: 0 vulnerabilidades en Alpine y en `goose` (el primer intento cortó por tiempo; se repitió con `--timeout 20m`)                                    |
+| Prueba de rotura: el mismo Trivy sobre la base `alpine:3.23.7` sin el parche                                                             | exit 1: los 7 HIGH de la CI (CVE-2026-140044 en `busybox`, `busybox-binsh` y `ssl_client`; CVE-2026-107494 y CVE-2026-124709 en `libcrypto3` y `libssl3`) |
+
+### Siguiente paso
+
+1. Daniel hace commit, push y el PR; cuando esté en `main`, el PR #23 se actualiza con `main` y su check `imagen` debería pasar.
+2. Mismo parche en `pyd-eventos`.
