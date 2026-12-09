@@ -10,16 +10,16 @@ Registro de avances para el equipo y para quien revise el repositorio. Cada entr
 
 ### 1. Revisión previa (solo lectura)
 
-| Revisión                   | Resultado                                                                                                                                                 |
-| :------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Carpeta de trabajo         | `C:\dev\pyd-bazar`, fuera de OneDrive (`C:\Users\danie\OneDrive`), vacía                                                                                  |
-| Material                   | Requisitos FINAL.docx y `prototipo IA` presentes (21 pantallas: 20 rutas en `src/App.tsx` líneas 22-41 + Ingreso); 2727 archivos, ninguno solo en la nube |
-| DAS oficial                | Faltaba en la primera revisión; Daniel lo agregó. Dice Go 1.26.5 (línea 61) y Vite 8.1.5 (línea 82). SHA-256 `67FB1F97…F89A`                              |
-| DAS versiones actualizadas | Go 1.26.11 y Vite 8.1.6, con anexo del PR #3. SHA-256 `A1154433…F05B`                                                                                     |
-| Herramientas del Grupo 5   | 7,57 GB en total (≈6 GB son cachés)                                                                                                                       |
-| Git                        | 2.53.0.windows.1, `core.longpaths=true`                                                                                                                   |
-| GitHub                     | `pingeso-grupo5` main `8460c02`, `pyd-compras` main `d86ac89`                                                                                             |
-| Opcionales                 | WSL: Ubuntu y docker-desktop (v2, detenidas). Docker 29.2.1 instalado, motor apagado                                                                      |
+| Revisión                   | Resultado                                                                                                                                              |
+| :------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Carpeta de trabajo         | `C:\dev\pyd-bazar`, fuera de OneDrive (`C:\Users\danie\OneDrive`), vacía                                                                               |
+| Material                   | Requisitos FINAL.docx y `prototipo` presentes (21 pantallas: 20 rutas en `src/App.tsx` líneas 22-41 + Ingreso); 2727 archivos, ninguno solo en la nube |
+| DAS oficial                | Faltaba en la primera revisión; Daniel lo agregó. Dice Go 1.26.5 (línea 61) y Vite 8.1.5 (línea 82). SHA-256 `67FB1F97…F89A`                           |
+| DAS versiones actualizadas | Go 1.26.11 y Vite 8.1.6, con anexo del PR #3. SHA-256 `A1154433…F05B`                                                                                  |
+| Herramientas del Grupo 5   | 7,57 GB en total (≈6 GB son cachés)                                                                                                                    |
+| Git                        | 2.53.0.windows.1, `core.longpaths=true`                                                                                                                |
+| GitHub                     | `pingeso-grupo5` main `8460c02`, `pyd-compras` main `d86ac89`                                                                                          |
+| Opcionales                 | WSL: Ubuntu y docker-desktop (v2, detenidas). Docker 29.2.1 instalado, motor apagado                                                                   |
 
 ### 2. Herramientas locales (`C:\dev\pyd-bazar\.tools`)
 
@@ -127,21 +127,94 @@ El DAS oficial no lista x/text ni x/sync. El valor anterior (v0.37.0 y v0.20.0) 
 
 ### 10. Pendientes
 
-| Responsable                     | Pendiente                                                                                                                  |
-| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------- |
-| Daniel                          | Hacer commit y push a `main`                                                                                               |
-| Daniel                          | Crear el proyecto `danieldiaz77-LAB_pyd-compras` en SonarCloud y los secrets `SONAR_TOKEN` y `SONAR_HOST_URL`              |
-| Daniel                          | Ruleset de protección de `main`                                                                                            |
-| Daniel / curso                  | Número de servicio N para los puertos 51N0/51N1                                                                            |
-| Daniel / curso                  | Confirmar o justificar `actions/upload-artifact` v4.6.2, que no está en el DAS                                             |
-| Grupos de desarrollo            | Contratos para `contracts/externos/` (lista por grupo pendiente)                                                           |
-| CI                              | Ver si la cobertura de Go del e2e llega al 80 % del Quality Gate                                                           |
-| Claude (con Linux y PostgreSQL) | Pruebas de rotura de los 3 checks e2e: autenticación, `levantarEntorno` y aislamiento                                      |
-| Claude                          | Agregar a la lista obligatoria de `tareas.mjs` los tests del primer recurso real de compras, y reemplazar la query técnica |
-| Claude                          | Cobertura web de `src/mocks/` cuando existan los handlers de compras                                                       |
-| Equipo                          | `scripts/verificar-versiones.py` (manual, fuera de la CI) toma el primer `DAS*.md` y ahora hay dos; revisar cuál debe leer |
-| Equipo                          | En `pyd-bazar-app`, cualquier cambio al `ci.yml` o a los checks se propone antes de hacerlo                                |
+| Responsable                        | Pendiente                                                                                                                  |
+| :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| Daniel                             | Hacer commit y push a `main`                                                                                               |
+| Daniel                             | Crear el proyecto `danieldiaz77-LAB_pyd-compras` en SonarCloud y los secrets `SONAR_TOKEN` y `SONAR_HOST_URL`              |
+| Daniel                             | Ruleset de protección de `main`                                                                                            |
+| Daniel / curso                     | Número de servicio N para los puertos 51N0/51N1                                                                            |
+| Daniel / curso                     | Confirmar o justificar `actions/upload-artifact` v4.6.2, que no está en el DAS                                             |
+| Grupos de desarrollo               | Contratos para `contracts/externos/` (lista por grupo pendiente)                                                           |
+| CI                                 | Ver si la cobertura de Go del e2e llega al 80 % del Quality Gate                                                           |
+| Daniel (CI con Linux y PostgreSQL) | Pruebas de rotura de los 3 checks e2e: autenticación, `levantarEntorno` y aislamiento                                      |
+| Daniel                             | Agregar a la lista obligatoria de `tareas.mjs` los tests del primer recurso real de compras, y reemplazar la query técnica |
+| Daniel                             | Cobertura web de `src/mocks/` cuando existan los handlers de compras                                                       |
+| Equipo                             | `scripts/verificar-versiones.py` (manual, fuera de la CI) toma el primer `DAS*.md` y ahora hay dos; revisar cuál debe leer |
+| Equipo                             | En `pyd-bazar-app`, cualquier cambio al `ci.yml` o a los checks se propone antes de hacerlo                                |
 
 ### Siguiente paso
 
 Daniel hace el commit y el push. Después: revisar la CI del primer push (`calidad`, `seguridad` e `imagen`) y la cobertura del e2e, y empezar el borrador del contrato de compras (Go/Huma con datos simulados) y `docs/modos-de-falla.md`.
+
+## 2026-12-08: estado al cierre de sesión y decisiones del equipo
+
+### Estado
+
+- **Rama:** `main`. **SHA:** `5b2c202` ("Crear pyd-compras desde la plantilla del Grupo 5 (8460c02)"), igual a `origin/main` después de `git fetch --prune origin`. Working tree limpio, sin stash.
+- **Hecho:**
+  - repo creado desde la plantilla, sin ejemplos;
+  - pipeline en verde (`calidad`, `seguridad` e `imagen`);
+  - ruleset de `main` activo;
+  - SonarCloud con el gate Sonar way.
+- **No hecho:**
+  - contrato de compras (el servicio solo expone `/healthz` y `/readyz`);
+  - `docs/modos-de-falla.md` de compras;
+  - `contracts/externos/`;
+  - propuesta de `.github/dependabot.yml` (ignorar Go ≥ 1.27 y Node distinto de 22, y agrupar), que sigue sin aplicar;
+  - número de servicio N.
+- **Análisis de pyd-bazar-app:** `C:\dev\pyd-bazar\_analisis\plan-pyd-bazar-app.md`, fuera de los repos, del 30-11.
+
+### PRs de Dependabot vistos
+
+Ramas `dependabot/*` en el remoto, relacionadas con su PR por SHA (`git ls-remote origin 'refs/pull/*/head'`). 18 PR abiertos de Dependabot en cada repo (revisado en GitHub el 08/12).
+
+|   PR   | Cambio                                        | Observación                                                            |
+| :----: | :-------------------------------------------- | :--------------------------------------------------------------------- |
+|  #14   | node 22.22.0 → 25.9.0 (`apps/web/Dockerfile`) | **No permitido por el DAS** (Node 22): cerrar con `@dependabot ignore` |
+|  #15   | alpine 3.23.7 → 3.25.0 (migrate)              | Revisar                                                                |
+| #2, #8 | distroless `f7f8f72` → `8ce6dd8` (api y web)  | Revisar                                                                |
+|   #9   | sonarqube-scan-action 8.4.0 → 8.5.1           | Revisar                                                                |
+|  #13   | setup-go 7.0.0 → 7.1.0                        | Revisar                                                                |
+|  #17   | setup-node 7.1.0 → 7.2.0                      | Revisar                                                                |
+|   #6   | upload-artifact 4.6.2 → 7.0.2                 | Revisar; esta acción tampoco está en el DAS                            |
+|   #5   | pnpm/action-setup 6.1.0 → 6.1.1               | Revisar                                                                |
+|  #12   | keyfunc 3.9.1 → 3.9.2                         | Revisar                                                                |
+|   #7   | huma 2.34.1 → 2.41.0                          | Sube la directiva `go` a 1.26.10                                       |
+|  #16   | golang-jwt 5.3.1 → 5.4.0                      | Revisar                                                                |
+|  #10   | pgx 5.10.0 → 5.13.0                           | Revisar                                                                |
+|  #22   | msw 2.15.0 → 3.0.8                            | Versión mayor                                                          |
+|  #20   | react-dom y @types/react-dom                  | Revisar                                                                |
+|  #19   | oxlint 1.75.0 → 1.96.0                        | Revisar                                                                |
+|  #21   | @playwright/test 1.62.0 → 1.65.2              | Revisar                                                                |
+|  #18   | @vitejs/plugin-react 6.0.4 → 6.3.1            | Revisar                                                                |
+
+Toda subida de versión va en un PR propio, con aprobación y justificada respecto del DAS en `docs/versiones.md`.
+
+### Decisiones del equipo
+
+- **Se mantiene el plan de microservicios:** `pyd-compras` y `pyd-eventos` separados, y `pyd-bazar-app` por crear.
+- **Despliegue:** una sola VM con Docker Compose, Caddy, un PostgreSQL con una base por servicio e imágenes de GHCR fijadas por SHA.
+- **Base común:** solo se despliegan los servicios que PyD necesita. La tabla de derivación está por confirmar con el cliente.
+
+### Próximos pasos
+
+1. Revisar los PRs de Dependabot.
+2. Copiar los contratos de los grupos de PINGESO-EJECU a `contracts/externos/`, empezando por G3, G8 y G9.
+3. Hacer el contrato borrador en Go/Huma con datos simulados y `docs/modos-de-falla.md`.
+4. Crear `pyd-bazar-app`.
+
+## 2026-12-09: Dependabot pausado
+
+- **Rama:** `chore/pausar-dependabot`, creada desde `main` en `5b2c202` (igual a `origin/main`).
+- **Decisión:** Daniel, jefe de proyecto, pausa los PR de actualización de Dependabot para que el equipo se enfoque en el ensamblaje del 21/12. Es una pausa temporal: la configuración no se borra, porque el DAS exige Dependabot o Renovate.
+- **Qué cambió:**
+  - `.github/dependabot.yml`: `open-pull-requests-limit: 0` en las 5 entradas (github-actions, npm, gomod y docker en `/apps/api` y `/apps/web`), más un comentario que dice cómo reactivarlo. No cambió nada más.
+  - `docs/versiones.md`: fila "Dependabot" en "Otras diferencias con el DAS oficial".
+  - Esta bitácora: entrada del 08/12 (no se había subido) y responsables de los pendientes del 29/11.
+- **Qué no cambia:** las alertas de seguridad siguen activas. Toda subida de versión sigue yendo en un PR propio, justificada en `docs/versiones.md`.
+- **Para reactivar:** quitar `open-pull-requests-limit: 0` de cada entrada.
+
+### Siguiente paso
+
+1. Daniel hace commit, push y el PR; después del merge, cierra los 18 PR abiertos de Dependabot y borra sus ramas con `gh pr close --delete-branch`.
+2. Mismo cambio en `pyd-eventos`.
