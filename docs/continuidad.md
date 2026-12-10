@@ -249,3 +249,55 @@ Toda subida de versión va en un PR propio, con aprobación y justificada respec
 
 1. Daniel hace commit, push y el PR; cuando esté en `main`, el PR #23 se actualiza con `main` y su check `imagen` debería pasar.
 2. Mismo parche en `pyd-eventos`.
+
+## 2026-12-10: contratos externos
+
+- **Rama:** `feat/contratos-externos`, creada desde `main` en `7ae1737` (igual a `origin/main`, después del merge del PR #23).
+- **Qué cambió:**
+  - `contracts/externos/`: copias fijas de los contratos de G3 (productos), G8 (stock) y G6 (base técnica), descargadas sin editar desde un commit fijo de cada repo. Contra ellas se programan los mocks de MSW.
+  - `contracts/externos/README.md`: para qué sirve la carpeta, la tabla con repo, commit, SHA-256 y qué usamos de cada contrato, cómo actualizar uno y las preguntas abiertas.
+  - `.prettierignore`: `contracts/externos/`, para que nadie reformatee las copias.
+- **Qué no cambió:** `ci.yml`, `sonar-project.properties`, `contracts/openapi.yaml` y el código.
+
+### Contratos fijados
+
+| Grupo | Archivo                        | Commit     | SHA-256                 |
+| :---- | :----------------------------- | :--------- | :---------------------- |
+| G3    | `g3-productos.openapi.yaml`    | `faf4642…` | `6ba8293a…f90735384`    |
+| G8    | `g8-stock.openapi.yaml`        | `c47183d…` | `2556fbc2…70554e0c1d77` |
+| G6    | `g6-base-tecnica.openapi.yaml` | `1685b34…` | `bd7040dd…7688b8644940` |
+
+Valores completos en `contracts/externos/README.md`. Los 3 tienen fin de línea LF, así que `.gitattributes` (`eol=lf`) no cambia sus bytes al hacer commit.
+
+### Qué herramientas leen `contracts/`
+
+| Herramienta                                          | Efecto sobre `contracts/externos/`                                                                                                                                |
+| :--------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format` (dentro de `pnpm verify`)              | Sin la línea en `.prettierignore` fallaba en los 3 contratos (`prettier --check --ignore-path .no-existe`: exit 1). Con ella, los salta                           |
+| `lefthook` pre-commit (`prettier --write`)           | Sin el ignore los habría reformateado al hacer commit y cambiado su SHA-256. Prettier respeta `.prettierignore` también con archivos explícitos                   |
+| `scripts/contrato.mjs generated` (`check:generated`) | Revisa toda la carpeta `contracts`: falla si hay archivos sin seguimiento o diferencias con `HEAD`. Pasa una vez hecho el commit; antes del commit falla en local |
+| `codegen`, `check:contract` (oasdiff), e2e           | Solo leen o escriben `contracts/openapi.yaml`; no tocan `externos/`                                                                                               |
+| gitleaks (pre-commit y CI)                           | `gitleaks dir contracts/externos`: "no leaks found"                                                                                                               |
+| Trivy fs (`misconfig`, `secret`)                     | Trivy 0.76.1 sobre la carpeta: exit 0; `misconfig` no reconoce archivos OpenAPI y `secret` no encuentra nada                                                      |
+| oxlint, `arquitectura.mjs`, Sonar, hadolint          | No leen `contracts/` (`apps/web/src`, `sonar.sources` y Dockerfiles)                                                                                              |
+
+### Verificación (Windows, PowerShell 5.1)
+
+| Comando                                                                                      | Resultado                                                                                                     |
+| :------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| `curl.exe -sSfL -o contracts/externos/<archivo> <url>` (3 archivos)                          | exit 0 en los 3                                                                                               |
+| `Get-FileHash -Algorithm SHA256`                                                             | Los 3 coinciden con el valor esperado                                                                         |
+| `pnpm verify`                                                                                | exit 0: prettier ok; Go `e2e`, `internal/api` e `internal/config` ok; Vitest 2 archivos, 3 pruebas; builds ok |
+| `pnpm format` (todo el repo) y `prettier --check --ignore-path .no-existe` del README        | exit 0 en los dos                                                                                             |
+| Búsqueda de términos prohibidos con `git grep --untracked` (repo completo y archivos nuevos) | Sin resultados                                                                                                |
+
+### Preguntas abiertas
+
+- **G3:** si el formato del SKU queda fijo como `BEB-000001`, y si sus rutas van a exigir sesión (su contrato no declara autenticación).
+- **G8:** si habrá ubicaciones y traslados (hoy solo `entrada`, `salida` y `ajuste`). `Idempotency-Key` ya es obligatorio en `POST /api/v1/movimientos`; falta saber cuánto tiempo se guarda cada clave.
+
+### Siguiente paso
+
+1. Daniel hace commit, push y el PR.
+2. Mocks de MSW para G3, G8 y G6 a partir de estos contratos.
+3. Enviar las preguntas abiertas a G3 y G8.
