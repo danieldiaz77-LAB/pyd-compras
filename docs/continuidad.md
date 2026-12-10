@@ -218,6 +218,7 @@ Toda subida de versión va en un PR propio, con aprobación y justificada respec
 
 1. Daniel hace commit, push y el PR; después del merge, cierra los 18 PR abiertos de Dependabot y borra sus ramas con `gh pr close --delete-branch`.
 2. Mismo cambio en `pyd-eventos`.
+
 ## 2026-12-09: parche de Alpine en la imagen migrate
 
 - **Rama:** `fix/parche-alpine-migrate`, creada desde `main` en `5b2c202` (igual a `origin/main`).
