@@ -327,3 +327,125 @@ Valores completos en `contracts/externos/README.md`. Los 3 tienen fin de línea 
 
 1. Daniel hace commit, push y el PR, y revisa en la CI el build y el Trivy de la imagen migrate.
 2. `feat/contrato-compras` sale de esta rama.
+
+## 2026-12-28: plan del contrato de compras (PR 1)
+
+- **Rama:** `feat/contrato-compras`, sobre `chore/go-1.26.12-vite-8.1.7` (`37f6427`). Ese PR se mergea primero.
+- **Estado:** plan aprobado por Daniel, con los ajustes de "Decisiones aprobadas". El resultado está en la entrada del 29/12.
+- **Objetivo:** proveedores y compras con datos en memoria. Cubre RF-COM-01, 02, 03 y 06. Sigue la forma de trabajar de `feat/contrato-eventos` en pyd-eventos (`401a2c3`).
+
+### Operaciones y permisos
+
+| Operación              | Ruta                          | Permiso (`x-permiso`) | Éxito | Otros errores |
+| :--------------------- | :---------------------------- | :-------------------- | :---- | :------------ |
+| `listar-proveedores`   | `GET /api/proveedores`        | `compras:consultar`   | 200   |               |
+| `crear-proveedor`      | `POST /api/proveedores`       | `compras:administrar` | 201   | 422           |
+| `obtener-proveedor`    | `GET /api/proveedores/{id}`   | `compras:consultar`   | 200   | 404, 422      |
+| `actualizar-proveedor` | `PATCH /api/proveedores/{id}` | `compras:administrar` | 200   | 404, 422      |
+| `listar-compras`       | `GET /api/compras`            | `compras:consultar`   | 200   | 422           |
+| `registrar-compra`     | `POST /api/compras`           | `compras:operar`      | 201   | 422           |
+| `obtener-compra`       | `GET /api/compras/{id}`       | `compras:consultar`   | 200   | 404, 422      |
+
+Todas responden además 401 y 403, siempre en RFC 9457. Un permiso no incluye a otro: quien registra compras también necesita `compras:consultar` para elegir al proveedor.
+
+### Datos
+
+- **Proveedor:** `id`, `nombre`, `tipo` (`fijo` u `ocasional`), `creado_en`, `actualizado_en`.
+- **Compra, lo que se envía:** `fecha`, `proveedor_id`, `medio_pago` (`transferencia`, `efectivo`, `debito`, `credito`), `tipo_documento` (`factura`, `boleta`) y `lineas` con `producto_id`, `cantidad` y `valor_unitario`.
+- **Compra, lo que agrega el servicio:** `id`, `numero` (correlativo, el `C-0001` del prototipo), el nombre del proveedor, `unidades`, `total`, `iva`, `costo_total` y, por línea, `costo_unitario` y `total`.
+- **Listado:** resumen de cada compra, sin líneas, de la más reciente a la más antigua. Filtros opcionales que se combinan: `desde`, `hasta`, `proveedor_id` y `producto_id`.
+
+### Reglas
+
+1. Una compra tiene entre 1 y 200 líneas (RF-COM-02).
+2. `cantidad` y `valor_unitario` son enteros mayores que 0. Máximos: 100.000 unidades y $100.000.000 por unidad, para que ningún total pierda precisión.
+3. Con factura, `valor_unitario` viene con IVA y `costo_unitario` es el neto: `valor_unitario / 1,19`, redondeado al peso más cercano. Con boleta, `costo_unitario` es igual a `valor_unitario` (RF-COM-03: 11.900 queda en 10.000 con factura y en 11.900 con boleta).
+4. El cálculo usa solo enteros, sin decimales flotantes. Con 19 % nunca se cae justo en medio peso, así que no hay empates que resolver.
+5. Totales con factura: `costo_total` es el total con IVA dividido por 1,19 y redondeado una sola vez, e `iva` es la diferencia. Así `costo_total + iva` siempre da el total. Puede diferir en pesos de sumar los costos unitarios: 3 unidades de $1.000 dan un neto de $2.521, y 3 × $840 son $2.520. Con boleta, `iva` es 0.
+6. El cliente no puede enviar los montos calculados: un campo desconocido responde 422.
+7. El proveedor debe existir; si no, 422 en `body.proveedor_id`. Se revisa dentro del candado del store.
+8. `producto_id` es texto opaco: de 1 a 100 caracteres sin espacios, se guarda tal como llega y no se comprueba en G3.
+9. El nombre del proveedor no puede quedar en blanco, pero se puede repetir. `desde` no puede ser posterior a `hasta`.
+
+### Archivos
+
+| Archivo                                                  | Contenido                                                  |
+| :------------------------------------------------------- | :--------------------------------------------------------- |
+| `apps/api/internal/api/autorizacion.go`, `auth.go`       | `x-permiso` por operación y lectura del claim `permisos`   |
+| `apps/api/internal/api/proveedores.go`, `compras.go`     | Un archivo por recurso: tipos del contrato y manejadores   |
+| `apps/api/internal/api/conversiones.go`, `salud.go`      | Errores de dominio a RFC 9457 y registro de rutas          |
+| `apps/api/internal/service/`                             | `reglas.go`, `iva.go`, `proveedores.go`, `compras.go`      |
+| `apps/api/internal/store/store.go`, `memoria.go`         | Interfaz `Store` y versión en memoria                      |
+| `apps/api/cmd/api/main.go`, `cmd/openapi/main.go`        | Conectan el service y el store                             |
+| `apps/api/e2e/`                                          | Pruebas nuevas y sus golden en `testdata/`                 |
+| `scripts/tareas.mjs`                                     | Suma las pruebas nuevas a la lista de e2e obligatorias     |
+| `contracts/openapi.yaml`, `apps/web/src/api/schema.d.ts` | Generados con `pnpm codegen`                               |
+| `docs/decisiones.md`                                     | Nuevo: pendientes y preguntas a cada grupo (ver más abajo) |
+| `docs/modos-de-falla.md`, `README.md`                    | Modos de falla de compras y estado del servicio            |
+
+### Pruebas
+
+- **Unitarias:** IVA y redondeo (`iva_test.go`), reglas de compras y proveedores, filtros y autorización.
+- **e2e contra el binario real, con golden:** `TestProveedoresReal`, `TestComprasReal`, `TestAccesoReal` (401 y 403 en las 7 operaciones) y `TestPeticionesSimultaneasReal` (20 compras a la vez: ninguna se pierde ni repite número).
+- **Cobertura:** al menos 80 % del código nuevo. El e2e exige Linux y PostgreSQL, así que en Windows queda como no ejecutado y lo confirma la CI.
+
+### Commits previstos
+
+1. `docs:` este plan.
+2. `feat:` autorización por operación con `x-permiso`.
+3. `feat:` proveedores, con sus pruebas.
+4. `feat:` compras con cálculo de IVA, con sus pruebas.
+5. `test:` acceso por operación y peticiones simultáneas.
+6. `docs:` decisiones, modos de falla y resultados.
+
+### Fuera de este PR
+
+- **Siguiente (PR 2):** PostgreSQL con Goose y sqlc.
+- **Después:** importación masiva (RF-IMP-01), que debe informar qué filas se cargaron y cuáles tienen errores.
+- **Dependen de otros grupos:** subir el stock en G8 (RF-COM-05), actualizar el costo en G3 y crear el producto desde la compra (RF-COM-04).
+- **Sin protección todavía:** si se envía dos veces la misma compra, quedan dos compras. Va como pendiente en `docs/decisiones.md`.
+- Editar o anular compras, y las pantallas.
+
+### Decisiones aprobadas
+
+1. **Precio de venta:** no se guarda en la compra. Es un dato de Productos (`precio_venta` en G3) y el prototipo lo pide solo al crear un producto.
+2. **Medio de pago:** se incluye, porque RF-COM-02 lo exige.
+3. **Valor con IVA:** en factura se digita el total con IVA, como en el prototipo. En los requisitos sigue pendiente de confirmar con el cliente (PV15).
+4. **Productos exentos:** toda factura se trata como afecta a IVA. G3 distingue `IVA` y `EXENTO`, así que queda como pregunta.
+5. **Proveedores:** el nombre se puede repetir. No se guarda RUT, porque RF-COM-01 pide solo nombre y tipo.
+
+### Qué irá en `docs/decisiones.md`
+
+- **Costo en G3:** cómo se actualizará. Su `costo_unitario` se define con IVA incluido y nosotros guardamos el neto cuando hay factura.
+- **Autenticación de G3:** su contrato no la declara. Hay que preguntar si exigirá sesión.
+- **Stock en G8:** cómo se registrará la entrada, con `Idempotency-Key` y el permiso `stock:operar`.
+- **Clave por usuario en G8:** la misma clave devuelve el mismo movimiento solo si coinciden el usuario y el contenido. Si otra persona reintenta la entrada, recibiría 409. Hay que preguntar cómo manejarlo.
+- **`producto_id` en G8:** exige un UUID y nosotros lo guardamos como texto opaco. Hay que confirmar que el `id` de G3 es el que espera G8.
+- **Permisos en G6:** si sus roles incluirán `compras:consultar`, `compras:operar` y `compras:administrar`.
+- **Doble envío:** cómo evitar que la misma compra se registre dos veces.
+
+## 2026-12-29: contrato de proveedores y compras (PR 1)
+
+- **Rama:** `feat/contrato-compras`, sobre `chore/go-1.26.12-vite-8.1.7` (`37f6427`). **Responsable:** Daniel.
+- **Qué cambió:** las 7 operaciones del plan, con permiso por operación (`x-permiso`), capas Handler → Service → Store y datos en memoria. El IVA se calcula en `internal/service/iva.go`.
+- **Documentos:** `docs/decisiones.md` (nuevo) reúne decisiones, pendientes y preguntas a G3, G8, G6 y el cliente. `docs/modos-de-falla.md` suma los de proveedores y compras.
+- **Para el PR 2:** implementar `store.Store` con PostgreSQL. La función `cambiar` debe correr dentro de la transacción, con la fila bloqueada (`SELECT … FOR UPDATE`). El número de compra no se puede sacar contando filas, como en memoria: dos transacciones simultáneas obtendrían el mismo.
+- **Sin cambios:** tablas, pantallas (salvo los tipos generados), versiones, CI y umbrales.
+
+### Verificación (Windows, PowerShell 5.1)
+
+| Comprobación                                                                     | Resultado                                                                                                                                            |
+| :------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Partes de `pnpm verify`, corridas en paralelo                                    | exit 0 en todas                                                                                                                                      |
+| Pruebas unitarias del service                                                    | Aprobadas; 99,1 % de cobertura entre service y store                                                                                                 |
+| e2e de proveedores, compras, acceso, simultaneidad y fechas, con el binario real | Aprobados tres veces seguidas. No usan la base de datos; en Windows se corrieron cambiando solo la forma de cerrar el proceso, fuera del repositorio |
+| `TestContratoDelBinario`                                                         | Aprobado: el contrato generado es el versionado                                                                                                      |
+| 8 protecciones rotas a propósito                                                 | Las pruebas detectaron todas (ver `docs/modos-de-falla.md`)                                                                                          |
+| `pnpm test:e2e:api` completo y cobertura de código nuevo                         | No ejecutados: exigen Linux y PostgreSQL. Los confirma la CI                                                                                         |
+
+### Siguiente paso
+
+1. Mergear primero el PR de versiones y después este.
+2. Enviar las preguntas de `docs/decisiones.md` a cada grupo.
+3. PR 2: proveedores y compras en PostgreSQL, con Goose y sqlc.
+4. Después: importación masiva (RF-IMP-01).
