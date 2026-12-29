@@ -1,0 +1,81 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"net/http"
+	"sync"
+	"testing"
+)
+
+// simultaneas ejecuta la función n veces a la vez y cuenta los códigos.
+func simultaneas(n int, pedir func(numero int) respuestaAPI) map[int]int {
+	respuestas := make([]respuestaAPI, n)
+	largada := make(chan struct{})
+	var grupo sync.WaitGroup
+	for numero := range n {
+		grupo.Go(func() {
+			<-largada
+			respuestas[numero] = pedir(numero)
+		})
+	}
+	close(largada)
+	grupo.Wait()
+	estados := map[int]int{}
+	for _, r := range respuestas {
+		estados[r.Estado]++
+	}
+	return estados
+}
+
+func TestPeticionesSimultaneasReal(t *testing.T) {
+	cliente := levantarAPI(t, "test")(consultarCompras, operarCompras, administrarCompras)
+	i := nuevoInforme("Peticiones simultáneas")
+	i.seccion("Resultado")
+
+	estados := simultaneas(20, func(int) respuestaAPI {
+		return cliente.pedir(http.MethodPost, "/api/proveedores", proveedor("Proveedor", "fijo"), nil)
+	})
+	var proveedores listaProveedores
+	cliente.exigir(200, http.MethodGet, "/api/proveedores", nil, &proveedores)
+	ids := map[string]bool{}
+	for _, p := range proveedores.Proveedores {
+		ids[p.ID] = true
+	}
+	i.linea("20 proveedores a la vez: %d creados, %d ids distintos", estados[201], len(ids))
+	proveedorID := proveedores.Proveedores[0].ID
+
+	// Cada compra lleva una cantidad distinta para comprobar que no se mezclan.
+	estados = simultaneas(20, func(numero int) respuestaAPI {
+		return cliente.pedir(http.MethodPost, "/api/compras", compra(proveedorID, "2027-01-15", "boleta", lineaCompra(productoA, numero+1, 100)), nil)
+	})
+	var compras listaCompras
+	cliente.exigir(200, http.MethodGet, "/api/compras", nil, &compras)
+	numeros, cantidades := map[int64]bool{}, map[int64]bool{}
+	for _, c := range compras.Compras {
+		if c.Numero < 1 || c.Numero > 20 || c.Total != c.Unidades*100 {
+			t.Errorf("compra inesperada: %s", c)
+		}
+		numeros[c.Numero], cantidades[c.Unidades] = true, true
+	}
+	i.linea("20 compras a la vez: %d creadas, %d guardadas, %d números distintos del 1 al 20, %d cantidades distintas", estados[201], compras.Total, len(numeros), len(cantidades))
+
+	// Uno cambia el nombre y otro el tipo: deben quedar los dos cambios.
+	ruta := "/api/proveedores/" + proveedorID
+	aceptados, completos := 0, 0
+	for range 20 {
+		cliente.exigir(200, http.MethodPatch, ruta, proveedor("Antes", "fijo"), nil)
+		cambios := []map[string]any{{"nombre": "Después"}, {"tipo": "ocasional"}}
+		estados = simultaneas(2, func(numero int) respuestaAPI {
+			return cliente.pedir(http.MethodPatch, ruta, cambios[numero], nil)
+		})
+		aceptados += estados[200]
+		var p datosProveedor
+		cliente.exigir(200, http.MethodGet, ruta, nil, &p)
+		if p.Nombre == "Después" && p.Tipo == "ocasional" {
+			completos++
+		}
+	}
+	i.linea("20 veces, dos ediciones de campos distintos: %d aceptadas, %d veces quedaron las dos", aceptados, completos)
+	i.comparar(t, "concurrencia.golden.md")
+}
