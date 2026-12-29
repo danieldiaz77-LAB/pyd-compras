@@ -301,3 +301,29 @@ Valores completos en `contracts/externos/README.md`. Los 3 tienen fin de línea 
 1. Daniel hace commit, push y el PR.
 2. Mocks de MSW para G3, G8 y G6 a partir de estos contratos.
 3. Enviar las preguntas abiertas a G3 y G8.
+
+## 2026-12-28: Go 1.26.12, Vite 8.1.7 y parches de Alpine
+
+- **Rama:** `chore/go-1.26.12-vite-8.1.7`. **Base:** `origin/main` en `d3744fc`. **Responsable:** Daniel.
+- **Motivo:** Go 1.26.12 corrige fallas de seguridad en `mime`, `mime/multipart` y `net/http`; Vite 8.1.7 corrige GHSA-p4f5-76q4-ffq7 (CRITICAL). Son las mismas versiones que pyd-eventos (commit `5c61f73`), con el mismo `pnpm-lock.yaml`.
+- **Qué cambió:** toolchain de Go, `go-version` del CI (2 jobs), imagen `golang` de build de los 3 Dockerfiles (ahora `alpine3.24`), Vite en el catalog y el lockfile, `docs/versiones.md`, la copia del DAS con versiones actualizadas y la guía de herramientas de Windows.
+- **Imagen migrate:** `RUN apk upgrade --no-cache` reemplaza a los 5 paquetes con versión fija. Alpine v3.23 ya publica `busybox` 1.37.0-r34 y retiró la r31, así que el build con la versión fija no puede instalarla. A cambio, los paquetes dependen del día en que se construye la imagen; Trivy los revisa en la CI.
+- **Sin cambios:** código de la API y del frontend, contrato, migraciones, imágenes finales (distroless y `alpine:3.23.7` con su digest) y umbrales del pipeline.
+
+### Verificación (Windows, PowerShell 5.1)
+
+| Comando                                                      | Resultado                                                                                             |
+| :----------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
+| SHA-256 de `go1.26.12.windows-amd64.zip`                     | Igual al publicado en go.dev                                                                          |
+| Digest de `golang:1.26.12-alpine3.24` en Docker Hub          | Igual al de los Dockerfiles                                                                           |
+| `pnpm install --frozen-lockfile`                             | exit 0                                                                                                |
+| `pnpm audit --audit-level high`                              | exit 0, sin vulnerabilidades conocidas                                                                |
+| hadolint v2.15.1 `--failure-threshold error` (3 Dockerfiles) | exit 0; `Dockerfile.migrate` sin avisos, y un aviso informativo (DL3066) en cada uno de los otros dos |
+| `actionlint .github/workflows/ci.yml`                        | exit 0                                                                                                |
+| `pnpm verify`                                                | exit 0                                                                                                |
+| Build de las imágenes, Trivy y e2e de la API                 | No ejecutados en local (Docker Desktop apagado; el e2e exige Linux y PostgreSQL). Los confirma la CI  |
+
+### Siguiente paso
+
+1. Daniel hace commit, push y el PR, y revisa en la CI el build y el Trivy de la imagen migrate.
+2. `feat/contrato-compras` sale de esta rama.
