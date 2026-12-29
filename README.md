@@ -2,7 +2,7 @@
 
 Servicio de **compras, proveedores e importación de productos** de PyD Bazar SpA, la tienda de artículos de colección, libros de arte, juegos de mesa y juguetería. Forma parte del sistema que arma el grupo cliente de PyD Bazar en el curso PINGESO (USACH), junto con `pyd-eventos` y la aplicación `pyd-bazar-app`.
 
-Parte de la plantilla técnica del Grupo 5 de desarrollo, [`danieldiaz77-LAB/pingeso-grupo5`](https://github.com/danieldiaz77-LAB/pingeso-grupo5), en el commit `8460c02c8fd4d4dbe8e93d1d461f46cb58683b26`. Se copiaron los archivos sin el historial y sin el código de ejemplo; hoy el servicio solo expone la base técnica (`/healthz` y `/readyz`). El detalle está en [docs/continuidad.md](docs/continuidad.md).
+Parte de la plantilla técnica del Grupo 5 de desarrollo, [`danieldiaz77-LAB/pingeso-grupo5`](https://github.com/danieldiaz77-LAB/pingeso-grupo5), en el commit `8460c02c8fd4d4dbe8e93d1d461f46cb58683b26`. Se copiaron los archivos sin el historial y sin el código de ejemplo; hoy el servicio expone el contrato de proveedores y compras, con los datos en memoria: se pierden al reiniciar la API. Fuera de `prod`, la documentación se publica en `/api/docs`. El detalle está en [docs/continuidad.md](docs/continuidad.md), y lo que falta decidir, en [docs/decisiones.md](docs/decisiones.md).
 
 Arquitectura: API en Go con Huma (capas Handler → Service → Store, contrato OpenAPI generado desde el código), PostgreSQL 17.11 y frontend React + Vite con microcomponentes en `apps/web/src/componentes/<nombre>/`.
 

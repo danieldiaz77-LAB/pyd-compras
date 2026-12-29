@@ -331,7 +331,7 @@ Valores completos en `contracts/externos/README.md`. Los 3 tienen fin de línea 
 ## 2026-12-28: plan del contrato de compras (PR 1)
 
 - **Rama:** `feat/contrato-compras`, sobre `chore/go-1.26.12-vite-8.1.7` (`37f6427`). Ese PR se mergea primero.
-- **Estado:** plan aprobado por Daniel, con los ajustes de "Decisiones aprobadas". Todavía no hay código.
+- **Estado:** plan aprobado por Daniel, con los ajustes de "Decisiones aprobadas". El resultado está en la entrada del 29/12.
 - **Objetivo:** proveedores y compras con datos en memoria. Cubre RF-COM-01, 02, 03 y 06. Sigue la forma de trabajar de `feat/contrato-eventos` en pyd-eventos (`401a2c3`).
 
 ### Operaciones y permisos
@@ -423,3 +423,29 @@ Todas responden además 401 y 403, siempre en RFC 9457. Un permiso no incluye a 
 - **`producto_id` en G8:** exige un UUID y nosotros lo guardamos como texto opaco. Hay que confirmar que el `id` de G3 es el que espera G8.
 - **Permisos en G6:** si sus roles incluirán `compras:consultar`, `compras:operar` y `compras:administrar`.
 - **Doble envío:** cómo evitar que la misma compra se registre dos veces.
+
+## 2026-12-29: contrato de proveedores y compras (PR 1)
+
+- **Rama:** `feat/contrato-compras`, sobre `chore/go-1.26.12-vite-8.1.7` (`37f6427`). **Responsable:** Daniel.
+- **Qué cambió:** las 7 operaciones del plan, con permiso por operación (`x-permiso`), capas Handler → Service → Store y datos en memoria. El IVA se calcula en `internal/service/iva.go`.
+- **Documentos:** `docs/decisiones.md` (nuevo) reúne decisiones, pendientes y preguntas a G3, G8, G6 y el cliente. `docs/modos-de-falla.md` suma los de proveedores y compras.
+- **Para el PR 2:** implementar `store.Store` con PostgreSQL. La función `cambiar` debe correr dentro de la transacción, con la fila bloqueada (`SELECT … FOR UPDATE`). El número de compra no se puede sacar contando filas, como en memoria: dos transacciones simultáneas obtendrían el mismo.
+- **Sin cambios:** tablas, pantallas (salvo los tipos generados), versiones, CI y umbrales.
+
+### Verificación (Windows, PowerShell 5.1)
+
+| Comprobación                                                                     | Resultado                                                                                                                                            |
+| :------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Partes de `pnpm verify`, corridas en paralelo                                    | exit 0 en todas                                                                                                                                      |
+| Pruebas unitarias del service                                                    | Aprobadas; 99,1 % de cobertura entre service y store                                                                                                 |
+| e2e de proveedores, compras, acceso, simultaneidad y fechas, con el binario real | Aprobados tres veces seguidas. No usan la base de datos; en Windows se corrieron cambiando solo la forma de cerrar el proceso, fuera del repositorio |
+| `TestContratoDelBinario`                                                         | Aprobado: el contrato generado es el versionado                                                                                                      |
+| 8 protecciones rotas a propósito                                                 | Las pruebas detectaron todas (ver `docs/modos-de-falla.md`)                                                                                          |
+| `pnpm test:e2e:api` completo y cobertura de código nuevo                         | No ejecutados: exigen Linux y PostgreSQL. Los confirma la CI                                                                                         |
+
+### Siguiente paso
+
+1. Mergear primero el PR de versiones y después este.
+2. Enviar las preguntas de `docs/decisiones.md` a cada grupo.
+3. PR 2: proveedores y compras en PostgreSQL, con Goose y sqlc.
+4. Después: importación masiva (RF-IMP-01).
