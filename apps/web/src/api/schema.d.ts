@@ -4,6 +4,50 @@
  */
 
 export interface paths {
+    "/api/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista las compras
+         * @description Devuelve las compras sin sus líneas, de la más reciente a la más antigua. Los filtros se combinan.
+         */
+        get: operations["listar-compras"];
+        put?: never;
+        /**
+         * Registra una compra
+         * @description Registra una compra con sus productos y calcula su costo. Con factura los valores se envían con IVA y el costo queda neto; con boleta queda bruto. No cambia el costo ni el stock en otros servicios.
+         */
+        post: operations["registrar-compra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compras/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtiene una compra
+         * @description Devuelve una compra con sus líneas.
+         */
+        get: operations["obtener-compra"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/proveedores": {
         parameters: {
             query?: never;
@@ -109,6 +153,153 @@ export interface components {
              */
             tipo?: "fijo" | "ocasional";
         };
+        Compra: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/Compra.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Costo de la compra, en pesos: neto con factura y bruto con boleta. Más el IVA da siempre el total.
+             * @example 30000
+             */
+            costo_total: number;
+            /**
+             * Format: date-time
+             * @description Cuándo se registró.
+             */
+            creado_en: string;
+            /**
+             * Format: date
+             * @description Día de la compra.
+             * @example 2027-01-15
+             */
+            fecha: string;
+            /**
+             * Format: uuid
+             * @description Identificador de la compra.
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * Format: int64
+             * @description IVA incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
+             * @example 5700
+             */
+            iva: number;
+            /** @description Productos comprados, en el orden en que se enviaron. */
+            lineas: components["schemas"]["Linea"][];
+            /**
+             * @description Cómo se pagó.
+             * @example transferencia
+             * @enum {string}
+             */
+            medio_pago: "transferencia" | "efectivo" | "debito" | "credito";
+            /**
+             * Format: int64
+             * @description Número correlativo, para mostrar a las personas.
+             * @example 1
+             */
+            numero: number;
+            /**
+             * Format: uuid
+             * @description Proveedor de la compra.
+             * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+             */
+            proveedor_id: string;
+            /**
+             * @description Nombre actual del proveedor.
+             * @example Distribuidora de Ejemplo
+             */
+            proveedor_nombre: string;
+            /**
+             * @description Documento que entregó el proveedor.
+             * @example factura
+             * @enum {string}
+             */
+            tipo_documento: "factura" | "boleta";
+            /**
+             * Format: int64
+             * @description Total pagado, en pesos.
+             * @example 35700
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Suma de las cantidades.
+             * @example 3
+             */
+            unidades: number;
+        };
+        CompraResumen: {
+            /**
+             * Format: int64
+             * @description Costo de la compra, en pesos: neto con factura y bruto con boleta. Más el IVA da siempre el total.
+             * @example 30000
+             */
+            costo_total: number;
+            /**
+             * Format: date
+             * @description Día de la compra.
+             * @example 2027-01-15
+             */
+            fecha: string;
+            /**
+             * Format: uuid
+             * @description Identificador de la compra.
+             * @example 7c9e6679-7425-40de-944b-e07fc1f90ae7
+             */
+            id: string;
+            /**
+             * Format: int64
+             * @description IVA incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
+             * @example 5700
+             */
+            iva: number;
+            /**
+             * @description Cómo se pagó.
+             * @example transferencia
+             * @enum {string}
+             */
+            medio_pago: "transferencia" | "efectivo" | "debito" | "credito";
+            /**
+             * Format: int64
+             * @description Número correlativo, para mostrar a las personas.
+             * @example 1
+             */
+            numero: number;
+            /**
+             * Format: uuid
+             * @description Proveedor de la compra.
+             * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+             */
+            proveedor_id: string;
+            /**
+             * @description Nombre actual del proveedor.
+             * @example Distribuidora de Ejemplo
+             */
+            proveedor_nombre: string;
+            /**
+             * @description Documento que entregó el proveedor.
+             * @example factura
+             * @enum {string}
+             */
+            tipo_documento: "factura" | "boleta";
+            /**
+             * Format: int64
+             * @description Total pagado, en pesos.
+             * @example 35700
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Suma de las cantidades.
+             * @example 3
+             */
+            unidades: number;
+        };
         CrearProveedorBody: {
             /**
              * Format: uri
@@ -175,6 +366,53 @@ export interface components {
              */
             type: string;
         };
+        Linea: {
+            /**
+             * Format: int64
+             * @description Unidades compradas.
+             * @example 3
+             */
+            cantidad: number;
+            /**
+             * Format: int64
+             * @description Costo por unidad, en pesos: neto con factura y bruto con boleta.
+             * @example 10000
+             */
+            costo_unitario: number;
+            /**
+             * @description Identificador del producto en el servicio de Productos.
+             * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+             */
+            producto_id: string;
+            /**
+             * Format: int64
+             * @description Cantidad por valor unitario, en pesos.
+             * @example 35700
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Valor pagado por unidad, en pesos. Con factura incluye IVA.
+             * @example 11900
+             */
+            valor_unitario: number;
+        };
+        ListarComprasBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/ListarComprasBody.json
+             */
+            readonly $schema?: string;
+            /** @description Compras que cumplen los filtros, de la más reciente a la más antigua. */
+            compras: components["schemas"]["CompraResumen"][];
+            /**
+             * Format: int64
+             * @description Cantidad de compras que cumplen los filtros.
+             * @example 1
+             */
+            total: number;
+        };
         ListarProveedoresBody: {
             /**
              * Format: uri
@@ -190,6 +428,25 @@ export interface components {
              * @example 1
              */
             total: number;
+        };
+        NuevaLinea: {
+            /**
+             * Format: int64
+             * @description Unidades compradas.
+             * @example 3
+             */
+            cantidad: number;
+            /**
+             * @description Identificador del producto en el servicio de Productos. Se guarda tal como llega, sin comprobar que exista.
+             * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+             */
+            producto_id: string;
+            /**
+             * Format: int64
+             * @description Valor pagado por unidad, en pesos. Con factura se envía con IVA incluido.
+             * @example 11900
+             */
+            valor_unitario: number;
         };
         Proveedor: {
             /**
@@ -226,6 +483,40 @@ export interface components {
              */
             tipo: "fijo" | "ocasional";
         };
+        RegistrarCompraBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/RegistrarCompraBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date
+             * @description Día de la compra.
+             * @example 2027-01-15
+             */
+            fecha: string;
+            /** @description Productos comprados. */
+            lineas: components["schemas"]["NuevaLinea"][];
+            /**
+             * @description Cómo se pagó.
+             * @example transferencia
+             * @enum {string}
+             */
+            medio_pago: "transferencia" | "efectivo" | "debito" | "credito";
+            /**
+             * Format: uuid
+             * @description Proveedor ya registrado.
+             * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+             */
+            proveedor_id: string;
+            /**
+             * @description Documento que entregó el proveedor. Define si el costo queda neto o bruto.
+             * @example factura
+             * @enum {string}
+             */
+            tipo_documento: "factura" | "boleta";
+        };
         SaludBody: {
             /**
              * Format: uri
@@ -248,6 +539,206 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "listar-compras": {
+        parameters: {
+            query?: {
+                /**
+                 * @description Primer día del período, incluido.
+                 * @example 2027-01-01
+                 */
+                desde?: string;
+                /**
+                 * @description Último día del período, incluido. No puede ser anterior a desde.
+                 * @example 2027-01-31
+                 */
+                hasta?: string;
+                /** @description Solo las compras a este proveedor. */
+                proveedor_id?: string;
+                /** @description Solo las compras que incluyen este producto. */
+                producto_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListarComprasBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "registrar-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarCompraBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "obtener-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador de la compra. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "listar-proveedores": {
         parameters: {
             query?: never;

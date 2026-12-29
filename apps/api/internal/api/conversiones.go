@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/validation"
@@ -26,6 +27,8 @@ func errorDeDominio(err error) error {
 		return errorDeCampo("body."+deCampo.Campo, deCampo.Mensaje)
 	case errors.Is(err, store.ErrProveedorNoExiste):
 		return huma.Error404NotFound("Proveedor no encontrado.")
+	case errors.Is(err, store.ErrCompraNoExiste):
+		return huma.Error404NotFound("Compra no encontrada.")
 	}
 	slog.Error("error no esperado", "causa", err.Error())
 	return huma.Error500InternalServerError("No se pudo completar la operación.")
@@ -48,6 +51,21 @@ func ubicarCampoFaltante(_ huma.Context, _ string, respuesta any) (any, error) {
 		}
 	}
 	return respuesta, nil
+}
+
+// fecha convierte un día que Huma ya validó con format:"date".
+func fecha(texto string) time.Time {
+	dia, _ := time.Parse(time.DateOnly, texto)
+	return dia
+}
+
+// fechaOpcional convierte un filtro de fecha; vacío significa que no se envió.
+func fechaOpcional(texto string) *time.Time {
+	if texto == "" {
+		return nil
+	}
+	dia := fecha(texto)
+	return &dia
 }
 
 // normalizarID deja el UUID en minúsculas: en mayúsculas es el mismo.
