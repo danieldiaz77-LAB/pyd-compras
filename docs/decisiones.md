@@ -2,31 +2,29 @@
 
 Qué se decidió, qué falta decidir y qué hay que preguntar a otros grupos. Lo que dice de G3, G8 y G6 sale de las copias fijas de [contracts/externos](../contracts/externos/README.md); lo que no está ahí queda como pregunta.
 
-Lo marcado con (\*) está decidido, pero el contrato todavía no lo aplica: ver el plan "ajustes al contrato y la lógica de compras" en [continuidad.md](continuidad.md).
-
 ## Confirmado por el cliente (22-10)
 
 | Tema                        | Qué confirmó                                                                            |
 | :-------------------------- | :-------------------------------------------------------------------------------------- |
-| Ubicaciones (PV5) (\*)      | Las compras ingresan a bodega, tienda o tienda móvil                                    |
-| Proveedor (\*)              | Pidió registrar RUT y dirección, además de nombre y tipo                                |
+| Ubicaciones (PV5)           | Las compras ingresan a bodega, tienda o tienda móvil                                    |
+| Proveedor                   | Pidió registrar RUT y dirección, además de nombre y tipo                                |
 | IVA (PV15)                  | Con factura se ingresa el total con IVA y se guarda el costo neto; con boleta, el bruto |
 | Medio de pago               | Efectivo, transferencia, débito y crédito. El contrato ya tiene los cuatro              |
 | Costo para el margen (PV11) | Promedio para PYMEs y FIFO por lote para juegos de mesa                                 |
 
 ## Decidido por el equipo (31-12)
 
-| Tema                                      | Decisión                                                                                                                                                                                                                                              |
-| :---------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bodega (\*)                               | Hay una sola                                                                                                                                                                                                                                          |
-| Ubicación de ingreso (\*)                 | Se elige en cada compra. Es opcional en el contrato y en el servicio, y el formulario la pide siempre. Si no viene, la compra queda sin ubicación: no se inventa una. Será obligatoria al integrar el stock con G8, con `/api/v2` si oasdiff lo exige |
-| RUT, dirección y número de documento (\*) | Opcionales. Si viene RUT, se valida y no se puede repetir                                                                                                                                                                                             |
-| Nombre del proveedor                      | Las compras guardan `proveedor_id` y muestran el nombre actual: si cambia, se ve el nuevo también en las antiguas                                                                                                                                     |
-| Valor de la línea                         | Se ingresan cantidad y precio unitario; el total lo calcula el sistema                                                                                                                                                                                |
-| Corregir una compra (\*)                  | Sí, con `compras:operar`. Queda registrado quién la cambió, qué cambió y cuándo (RF-USR-04)                                                                                                                                                           |
-| Anular una compra (\*)                    | Sí, con `compras:operar`. No se borra, no se puede corregir después y no cuenta en los totales                                                                                                                                                        |
-| Exentas (\*)                              | Opcional: cada línea trae `afecto_iva`, verdadero si no se envía. Si es falso, no se descuenta IVA                                                                                                                                                    |
-| Descuento de proveedor (\*)               | Opcional: porcentaje de 0 a 100 por línea, que se aplica antes de la regla de IVA                                                                                                                                                                     |
+| Tema                                 | Decisión                                                                                                                                                                                                                                              |
+| :----------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bodega                               | Hay una sola                                                                                                                                                                                                                                          |
+| Ubicación de ingreso                 | Se elige en cada compra. Es opcional en el contrato y en el servicio, y el formulario la pide siempre. Si no viene, la compra queda sin ubicación: no se inventa una. Será obligatoria al integrar el stock con G8, con `/api/v2` si oasdiff lo exige |
+| RUT, dirección y número de documento | Opcionales. Si viene RUT, se valida y no se puede repetir                                                                                                                                                                                             |
+| Nombre del proveedor                 | Las compras guardan `proveedor_id` y muestran el nombre actual: si cambia, se ve el nuevo también en las antiguas                                                                                                                                     |
+| Valor de la línea                    | Se ingresan cantidad y precio unitario; el total lo calcula el sistema                                                                                                                                                                                |
+| Corregir una compra                  | Sí, con `compras:operar`. Queda registrado quién la cambió, qué cambió y cuándo (RF-USR-04)                                                                                                                                                           |
+| Anular una compra                    | Sí, con `compras:operar`. No se borra, no se puede corregir después y no cuenta en los totales                                                                                                                                                        |
+| Exentas                              | Opcional: cada línea trae `afecto_iva`, verdadero si no se envía. Si es falso, no se descuenta IVA                                                                                                                                                    |
+| Descuento de proveedor               | Opcional: porcentaje de 0 a 100 por línea, que se aplica antes de la regla de IVA                                                                                                                                                                     |
 
 ## Decisiones anteriores que siguen vigentes (28-12)
 
@@ -50,6 +48,8 @@ Lo marcado con (\*) está decidido, pero el contrato todavía no lo aplica: ver 
 
 - **3 unidades por $10.000 no se pueden registrar exactas.** El precio unitario es entero: 3 × 3.333 son 9.999 y 3 × 3.334 son 10.002.
 - **El descuento es un porcentaje entero.** Uno de 12,5 % no se puede ingresar.
+- **La ubicación se puede cambiar, pero no volver a dejar vacía.** Una compra que ya tiene ubicación siempre conserva alguna.
+- **El registro de cambios compara las líneas por posición.** Si se quita una línea del medio, las siguientes también aparecen como cambiadas. Los valores anteriores y nuevos son correctos.
 
 ## Pendientes
 
@@ -73,7 +73,7 @@ Lo marcado con (\*) está decidido, pero el contrato todavía no lo aplica: ver 
 
 ### 3. Doble envío de una compra
 
-Si se envía dos veces la misma compra, quedan dos compras con números distintos. No hay protección en este PR.
+Si se envía dos veces la misma compra, quedan dos compras con números distintos. Todavía no hay protección.
 
 **Propuesta:** exigir `Idempotency-Key` también en `POST /api/compras`, guardada en la misma transacción que la compra. Conviene resolverlo antes de conectar G8, porque una compra repetida duplicaría también el stock.
 
@@ -83,7 +83,7 @@ La compra recibe un `producto_id` que ya existe. La pantalla puede crear antes e
 
 ### 5. Importación masiva (RF-IMP-01)
 
-Fuera de este PR. Debe cargar las filas correctas e informar cuáles tienen errores, sin cargar esas.
+Va en un PR posterior. Debe cargar las filas correctas e informar cuáles tienen errores, sin cargar esas.
 
 ## Preguntas
 

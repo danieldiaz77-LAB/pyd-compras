@@ -547,3 +547,27 @@ El medio de pago no cambia: ya tiene los cuatro valores que confirmó el cliente
 - Llamadas a G3 y G8, y el cálculo del costo promedio y FIFO.
 - Bitácora de quién crea cada registro y de los cambios en proveedores (RF-USR-04), y su consulta por fecha o usuario (RF-USR-05).
 - La copia del contrato de G3, que va en su propio PR.
+
+### Resultados
+
+- **Hecho:** los pasos 1 a 4 de "Commits previstos", con 9 operaciones en el contrato. Los modos de falla están en `docs/modos-de-falla.md` y las limitaciones, en `docs/decisiones.md`.
+- **Simultáneas:** de 20 altas con el mismo RUT se crea 1 y 19 reciben 409; de 20 anulaciones se acepta 1 y 19 reciben 409; 20 correcciones quedan registradas, cada una a partir de la anterior.
+- **Protecciones rotas a propósito:** 16, todas detectadas.
+
+### Verificación (Windows, PowerShell 5.1)
+
+| Comprobación                                                                                  | Resultado                                              |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `pnpm codegen`, formato, lint, tipos, build, `verify-go` y `pnpm test`                        | exit 0                                                 |
+| oasdiff v1.35.0 contra el contrato de `main`                                                  | Sin cambios incompatibles                              |
+| e2e de acceso, proveedores, compras, correcciones, fechas y simultáneas, con el binario local | Aprobados, 3 veces                                     |
+| Cobertura de `internal/service`                                                               | 99,3 %                                                 |
+| Gitleaks en `apps/api`, `contracts` y `scripts`                                               | Sin hallazgos                                          |
+| `pnpm test:e2e:api` con PostgreSQL                                                            | No ejecutado en local (exige Linux). Lo confirma la CI |
+| Cobertura de código nuevo                                                                     | No medida en local. La confirma la CI                  |
+
+### Siguiente paso
+
+1. Mergear primero el PR de js-yaml 4.3.3 (GHSA-2xrw-5p2q-h55j): sin él, `pnpm audit` falla en la CI de cualquier rama.
+2. Traer `main` a esta rama, subirla y abrir su PR.
+3. PostgreSQL, en un PR posterior.
