@@ -332,7 +332,7 @@ Valores completos en `contracts/externos/README.md`. Los 3 tienen fin de línea 
 
 - **Rama:** `feat/contrato-compras`, sobre `chore/go-1.26.12-vite-8.1.7` (`37f6427`). Ese PR se mergea primero.
 - **Estado:** plan aprobado por Daniel, con los ajustes de "Decisiones aprobadas". El resultado está en la entrada del 29/12.
-- **Objetivo:** proveedores y compras con datos en memoria. Cubre RF-COM-01, 02, 03 y 06. Sigue la forma de trabajar de `feat/contrato-eventos` en pyd-eventos (`401a2c3`).
+- **Objetivo:** proveedores y compras con datos en memoria. Cubre RF-COM-01, 02, 03 y 06. Sigue la forma de trabajar de `feat/contrato-eventos` en pyd-eventos (su PR #26).
 
 ### Operaciones y permisos
 
@@ -449,3 +449,101 @@ Todas responden además 401 y 403, siempre en RFC 9457. Un permiso no incluye a 
 2. Enviar las preguntas de `docs/decisiones.md` a cada grupo.
 3. PR 2: proveedores y compras en PostgreSQL, con Goose y sqlc.
 4. Después: importación masiva (RF-IMP-01).
+
+## 2026-12-31: plan de ajustes al contrato y la lógica de compras
+
+- **Rama:** `feat/compras-ajustes`, desde `main` (`654b8a1`, que ya trae el PR #27).
+- **Estado:** plan aprobado por Daniel el 31-12.
+- **Objetivo:** ajustar el contrato y las reglas antes de crear las tablas, con lo que confirmó el cliente el 22-10 y lo que decidió el equipo el 31-12 (`docs/decisiones.md`). Los datos siguen en memoria.
+
+### Operaciones
+
+| Operación                                 | Ruta                               | Permiso (`x-permiso`) | Cambio                                |
+| :---------------------------------------- | :--------------------------------- | :-------------------- | :------------------------------------ |
+| `crear-proveedor`, `actualizar-proveedor` | Las de hoy                         | `compras:administrar` | Suman 409 si el RUT ya existe         |
+| `registrar-compra`                        | `POST /api/compras`                | `compras:operar`      | Campos nuevos                         |
+| `corregir-compra`                         | `PATCH /api/compras/{id}`          | `compras:operar`      | Nueva: 200, 404, 409 y 422            |
+| `anular-compra`                           | `POST /api/compras/{id}/anulacion` | `compras:operar`      | Nueva: 200, 404, 409 y 422            |
+| `listar-compras`, `obtener-compra`        | Las de hoy                         | `compras:consultar`   | Muestran el estado y los datos nuevos |
+
+### Campos nuevos
+
+| Recurso   | Campo              | Regla                                                                                      |
+| :-------- | :----------------- | :----------------------------------------------------------------------------------------- |
+| Proveedor | `rut`, `direccion` | Opcionales                                                                                 |
+| Compra    | `ubicacion`        | Opcional: `bodega`, `tienda` o `tienda_movil`. Si no viene, la compra queda sin ubicación  |
+| Compra    | `numero_documento` | Opcional. Es el número de la factura o boleta, distinto de `numero`, que es el correlativo |
+| Compra    | `estado`           | Lo pone el servicio: `vigente` o `anulada`                                                 |
+| Compra    | `cambios`          | Solo en el detalle: correcciones y anulación, con autor, fecha y valores                   |
+| Línea     | `descuento`        | Opcional, porcentaje entero de 0 a 100. Si no se envía, es 0                               |
+| Línea     | `afecto_iva`       | Opcional. Si no se envía, es verdadero                                                     |
+| Listado   | `totales`          | Unidades, total, IVA y costo de las compras vigentes que cumplen los filtros               |
+
+### Reglas del proveedor
+
+1. El RUT se acepta con o sin puntos y se guarda sin puntos, con guion y K mayúscula (`11111111-1`). Así el mismo RUT escrito de dos formas cuenta como repetido.
+2. Un RUT con formato o dígito verificador incorrecto responde 422 en `body.rut`; uno repetido, 409. Varios proveedores pueden no tener RUT.
+3. La unicidad se revisa dentro del candado del store: de dos altas simultáneas con el mismo RUT, solo una se guarda.
+4. En el PATCH, enviar `rut` o `direccion` vacíos borra el dato.
+5. El nombre que muestran las compras ya es el actual, y `TestCompraMuestraElNombreActualDelProveedor` ya lo comprueba. No cambia.
+
+### Cálculo
+
+1. **Total de la línea:** cantidad × precio unitario, menos el descuento.
+2. **Costo unitario:** el precio con descuento; si es factura y la línea es afecta, sin IVA.
+3. **Totales de la compra:** `costo_total` es el neto de la suma de las líneas afectas más la suma de las exentas. `iva` es la diferencia con el total. Con boleta el costo es el total y el IVA es 0.
+4. Cada monto se redondea una sola vez, al peso más cercano, desde el valor exacto. Se calcula solo con enteros.
+
+| Ejemplo                                    |  Total | Costo unitario | Costo total |   IVA |
+| :----------------------------------------- | -----: | -------------: | ----------: | ----: |
+| Factura, 2 × $11.900                       | 23.800 |         10.000 |      20.000 | 3.800 |
+| Factura, 2 × $11.900 con 10 % de descuento | 21.420 |          9.000 |      18.000 | 3.420 |
+| Factura, 2 × $11.900 exenta                | 23.800 |         11.900 |      23.800 |     0 |
+| Boleta, 2 × $11.900 con 10 % de descuento  | 21.420 |         10.710 |      21.420 |     0 |
+
+### Corregir y anular
+
+1. Corregir cambia solo los campos enviados. Si viene `lineas`, reemplaza la lista completa. Se aplican las reglas del registro y se recalculan los montos; `id`, `numero` y `creado_en` no cambian.
+2. Cada corrección y anulación guarda el usuario (`sub` del JWT), la fecha y hora, y el valor anterior y el nuevo de cada campo. Se guarda junto con la compra, dentro del mismo candado.
+3. Si una corrección no cambia nada, responde 200 y no deja registro.
+4. Una compra anulada no se puede corregir ni volver a anular: 409.
+5. Una compra anulada sigue en el listado y en el detalle, con su estado y sus montos, pero no suma en `totales`.
+6. Si el token no trae `sub`, responde 401: no hay cambios sin autor. Sin autenticación (solo dev y test) el autor queda como `sin-sesion`.
+
+### Compatibilidad del contrato
+
+La CI compara el contrato con el de `main` y falla ante un cambio incompatible (`pnpm check:contract`). Se midió con la misma versión de oasdiff (v1.35.0), sobre copias del contrato:
+
+| Cambio                                                   | Resultado                              |
+| :------------------------------------------------------- | :------------------------------------- |
+| `ubicacion` obligatoria en `POST /api/compras`           | Falla: `new-required-request-property` |
+| `ubicacion` opcional                                     | Pasa                                   |
+| RUT, dirección, descuento, `afecto_iva`, número y estado | Pasa                                   |
+
+**Decisión:** la ubicación es opcional en el contrato y también en el servicio, para que el contrato diga la verdad. El formulario la pedirá siempre. Será obligatoria al integrar el stock con G8, con `/api/v2` si oasdiff lo exige.
+
+El medio de pago no cambia: ya tiene los cuatro valores que confirmó el cliente (`efectivo`, `transferencia`, `debito` y `credito`).
+
+### Pruebas
+
+- **Unitarias del service:** RUT válido, inválido y repetido; descuento; línea exenta con factura; corregir; anular; no se corrige una anulada.
+- **`TestAccesoReal`:** 401 y 403 en las 9 operaciones.
+- **e2e con golden:** proveedores y compras ampliados, con correcciones, anulación y totales.
+- **Simultáneas:** 20 altas con el mismo RUT dan un 201 y 19 respuestas 409; 20 anulaciones de la misma compra dan un 200 y 19 respuestas 409.
+- **Modos de falla:** los nuevos van al final de `docs/modos-de-falla.md`, con las protecciones rotas a propósito.
+- **Cobertura:** al menos 80 % del código nuevo, que confirma la CI. El contrato se genera con `pnpm codegen`.
+
+### Commits previstos
+
+1. `docs:` este plan y las decisiones.
+2. `feat:` RUT y dirección del proveedor.
+3. `feat:` ubicación, número de documento, descuento y líneas exentas.
+4. `feat:` corregir y anular compras, con su registro de cambios.
+5. `docs:` modos de falla y resultados.
+
+### Fuera de este PR
+
+- PostgreSQL, importación masiva y pantallas.
+- Llamadas a G3 y G8, y el cálculo del costo promedio y FIFO.
+- Bitácora de quién crea cada registro y de los cambios en proveedores (RF-USR-04), y su consulta por fecha o usuario (RF-USR-05).
+- La copia del contrato de G3, que va en su propio PR.
