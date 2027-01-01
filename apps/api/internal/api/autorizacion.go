@@ -1,8 +1,10 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -26,6 +28,23 @@ func conPermiso(permiso string, operacion huma.Operation, errores ...int) huma.O
 	operacion.Security = []map[string][]string{{"sesion": {}}, {"bearer": {}}}
 	operacion.Errors = append([]int{http.StatusUnauthorized, http.StatusForbidden}, errores...)
 	return operacion
+}
+
+// autorSinSesion identifica los cambios hechos sin autenticación, que solo se
+// permite en dev y test.
+const autorSinSesion = "sin-sesion"
+
+// autor devuelve el id del usuario que hace la petición (claim `sub`). Si la
+// sesión no lo trae responde 401: no se guarda un cambio sin saber de quién es.
+func autor(ctx context.Context) (string, error) {
+	quien, _ := ctx.Value(claveAcceso{}).(acceso)
+	if quien.sinAutenticacion {
+		return autorSinSesion, nil
+	}
+	if strings.TrimSpace(quien.usuarioID) == "" {
+		return "", huma.Error401Unauthorized("La sesión no identifica al usuario.")
+	}
+	return quien.usuarioID, nil
 }
 
 // autorizar compara el `x-permiso` de la operación con los permisos del token.

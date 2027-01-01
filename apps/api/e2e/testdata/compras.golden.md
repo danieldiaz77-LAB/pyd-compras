@@ -54,7 +54,7 @@
 
 ## Listar y filtrar
 
-- todas; los rechazos no guardaron nada: total 10
+- todas; los rechazos no guardaron nada: 10 compras · suman 22 u · total 116420 = costo 104749 + IVA 11671
 - n.º 10 · 2027-05-05 · Editorial Ficticia · boleta · transferencia · 1 u · total 5000 = costo 5000 + IVA 0 · documento "F-1234" · en "tienda_movil"
 - n.º 9 · 2027-05-05 · Editorial Ficticia · factura · transferencia · 1 u · total 11900 = costo 10000 + IVA 1900
 - n.º 8 · 2027-05-04 · Editorial Ficticia · factura · transferencia · 1 u · total 0 = costo 0 + IVA 0
@@ -65,13 +65,13 @@
 - n.º 3 · 2027-01-20 · Editorial Ficticia · factura · debito · 3 u · total 3000 = costo 2521 + IVA 479
 - n.º 2 · 2027-01-20 · Bodega Inventada · boleta · efectivo · 1 u · total 11900 = costo 11900 + IVA 0
 - n.º 1 · 2027-01-15 · Editorial Ficticia · factura · transferencia · 1 u · total 11900 = costo 10000 + IVA 1900
-- enero: total 3
+- enero: 3 compras · suman 5 u · total 26800 = costo 24421 + IVA 2379
 - n.º 3 · 2027-01-20 · Editorial Ficticia · factura · debito · 3 u · total 3000 = costo 2521 + IVA 479
 - n.º 2 · 2027-01-20 · Bodega Inventada · boleta · efectivo · 1 u · total 11900 = costo 11900 + IVA 0
 - n.º 1 · 2027-01-15 · Editorial Ficticia · factura · transferencia · 1 u · total 11900 = costo 10000 + IVA 1900
-- un solo día: total 1
+- un solo día: 1 compras · suman 1 u · total 11900 = costo 10000 + IVA 1900
 - n.º 1 · 2027-01-15 · Editorial Ficticia · factura · transferencia · 1 u · total 11900 = costo 10000 + IVA 1900
-- desde el 20 de enero: total 9
+- desde el 20 de enero: 9 compras · suman 21 u · total 104520 = costo 94749 + IVA 9771
 - n.º 10 · 2027-05-05 · Editorial Ficticia · boleta · transferencia · 1 u · total 5000 = costo 5000 + IVA 0 · documento "F-1234" · en "tienda_movil"
 - n.º 9 · 2027-05-05 · Editorial Ficticia · factura · transferencia · 1 u · total 11900 = costo 10000 + IVA 1900
 - n.º 8 · 2027-05-04 · Editorial Ficticia · factura · transferencia · 1 u · total 0 = costo 0 + IVA 0
@@ -81,18 +81,18 @@
 - n.º 4 · 2027-02-01 · Editorial Ficticia · factura · credito · 8 u · total 12980 = costo 10908 + IVA 2072
 - n.º 3 · 2027-01-20 · Editorial Ficticia · factura · debito · 3 u · total 3000 = costo 2521 + IVA 479
 - n.º 2 · 2027-01-20 · Bodega Inventada · boleta · efectivo · 1 u · total 11900 = costo 11900 + IVA 0
-- hasta el 15 de enero: total 1
+- hasta el 15 de enero: 1 compras · suman 1 u · total 11900 = costo 10000 + IVA 1900
 - n.º 1 · 2027-01-15 · Editorial Ficticia · factura · transferencia · 1 u · total 11900 = costo 10000 + IVA 1900
-- por proveedor, con el id en mayúsculas: total 1
+- por proveedor, con el id en mayúsculas: 1 compras · suman 1 u · total 11900 = costo 11900 + IVA 0
 - n.º 2 · 2027-01-20 · Bodega Inventada · boleta · efectivo · 1 u · total 11900 = costo 11900 + IVA 0
-- por producto: total 4
+- por producto: 4 compras · suman 14 u · total 37880 = costo 33429 + IVA 4451
 - n.º 10 · 2027-05-05 · Editorial Ficticia · boleta · transferencia · 1 u · total 5000 = costo 5000 + IVA 0 · documento "F-1234" · en "tienda_movil"
 - n.º 7 · 2027-05-03 · Editorial Ficticia · factura · transferencia · 2 u · total 16900 = costo 15000 + IVA 1900
 - n.º 4 · 2027-02-01 · Editorial Ficticia · factura · credito · 8 u · total 12980 = costo 10908 + IVA 2072
 - n.º 3 · 2027-01-20 · Editorial Ficticia · factura · debito · 3 u · total 3000 = costo 2521 + IVA 479
-- enero, proveedor y producto: total 1
+- enero, proveedor y producto: 1 compras · suman 1 u · total 11900 = costo 10000 + IVA 1900
 - n.º 1 · 2027-01-15 · Editorial Ficticia · factura · transferencia · 1 u · total 11900 = costo 10000 + IVA 1900
-- proveedor que no existe: total 0
+- proveedor que no existe: 0 compras · suman 0 u · total 0 = costo 0 + IVA 0
 
 ## Rechazos al filtrar
 

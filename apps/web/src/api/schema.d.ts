@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Lista las compras
-         * @description Devuelve las compras sin sus líneas, de la más reciente a la más antigua. Los filtros se combinan.
+         * @description Devuelve las compras sin sus líneas, de la más reciente a la más antigua. Los filtros se combinan. Las anuladas aparecen con su estado, pero no suman en los totales.
          */
         get: operations["listar-compras"];
         put?: never;
@@ -37,11 +37,35 @@ export interface paths {
         };
         /**
          * Obtiene una compra
-         * @description Devuelve una compra con sus líneas.
+         * @description Devuelve una compra con sus líneas y sus cambios.
          */
         get: operations["obtener-compra"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Corrige una compra
+         * @description Cambia solo los campos enviados, recalcula los montos y registra quién lo hizo. Responde 409 si la compra está anulada. No cambia el costo ni el stock en otros servicios.
+         */
+        patch: operations["corregir-compra"];
+        trace?: never;
+    };
+    "/api/compras/{id}/anulacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anula una compra
+         * @description Marca la compra como anulada y registra quién lo hizo. No la borra y no se puede deshacer. Responde 409 si ya está anulada. No cambia el stock en otros servicios.
+         */
+        post: operations["anular-compra"];
         delete?: never;
         options?: never;
         head?: never;
@@ -163,6 +187,43 @@ export interface components {
              */
             tipo?: "fijo" | "ocasional";
         };
+        Cambio: {
+            /** @description Datos que cambiaron. No incluye los montos, que se recalculan. */
+            campos: components["schemas"]["CampoCambiado"][];
+            /**
+             * Format: date-time
+             * @description Cuándo se hizo.
+             */
+            fecha: string;
+            /**
+             * @description Qué se hizo.
+             * @example correccion
+             * @enum {string}
+             */
+            tipo: "correccion" | "anulacion";
+            /**
+             * @description Usuario de la sesión que hizo el cambio.
+             * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+             */
+            usuario_id: string;
+        };
+        CampoCambiado: {
+            /**
+             * @description Valor anterior, como texto. No viene si no tenía.
+             * @example 2
+             */
+            antes?: string;
+            /**
+             * @description Nombre del dato. Las líneas se cuentan desde 0.
+             * @example lineas[0].cantidad
+             */
+            campo: string;
+            /**
+             * @description Valor nuevo, como texto. No viene si se quitó.
+             * @example 3
+             */
+            despues?: string;
+        };
         Compra: {
             /**
              * Format: uri
@@ -170,6 +231,8 @@ export interface components {
              * @example https://example.com/api/schemas/Compra.json
              */
             readonly $schema?: string;
+            /** @description Correcciones y anulación, de la más antigua a la más reciente. */
+            cambios: components["schemas"]["Cambio"][];
             /**
              * Format: int64
              * @description Costo de la compra, en pesos: con factura, sin el IVA de las líneas afectas; con boleta, bruto. Más el IVA da siempre el total.
@@ -181,6 +244,12 @@ export interface components {
              * @description Cuándo se registró.
              */
             creado_en: string;
+            /**
+             * @description Una compra anulada conserva sus datos, pero no suma en los totales.
+             * @example vigente
+             * @enum {string}
+             */
+            estado: "vigente" | "anulada";
             /**
              * Format: date
              * @description Día de la compra.
@@ -262,6 +331,12 @@ export interface components {
              */
             costo_total: number;
             /**
+             * @description Una compra anulada conserva sus datos, pero no suma en los totales.
+             * @example vigente
+             * @enum {string}
+             */
+            estado: "vigente" | "anulada";
+            /**
              * Format: date
              * @description Día de la compra.
              * @example 2027-01-15
@@ -331,6 +406,51 @@ export interface components {
              * @example 3
              */
             unidades: number;
+        };
+        CorregirCompraBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/CorregirCompraBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date
+             * @description Nuevo día de la compra.
+             * @example 2027-01-15
+             */
+            fecha?: string;
+            /** @description Reemplaza la lista completa de productos. */
+            lineas?: components["schemas"]["NuevaLinea"][];
+            /**
+             * @description Nuevo medio de pago.
+             * @example transferencia
+             * @enum {string}
+             */
+            medio_pago?: "transferencia" | "efectivo" | "debito" | "credito";
+            /**
+             * @description Nuevo número de la factura o boleta. Vacío lo borra.
+             * @example F-1234
+             */
+            numero_documento?: string;
+            /**
+             * Format: uuid
+             * @description Nuevo proveedor, ya registrado.
+             * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+             */
+            proveedor_id?: string;
+            /**
+             * @description Nuevo tipo de documento. Recalcula el costo.
+             * @example factura
+             * @enum {string}
+             */
+            tipo_documento?: "factura" | "boleta";
+            /**
+             * @description Nueva ubicación de ingreso.
+             * @example bodega
+             * @enum {string}
+             */
+            ubicacion?: "bodega" | "tienda" | "tienda_movil";
         };
         CrearProveedorBody: {
             /**
@@ -461,10 +581,12 @@ export interface components {
             compras: components["schemas"]["CompraResumen"][];
             /**
              * Format: int64
-             * @description Cantidad de compras que cumplen los filtros.
+             * @description Cantidad de compras que cumplen los filtros, con las anuladas.
              * @example 1
              */
             total: number;
+            /** @description Suma de las compras vigentes que cumplen los filtros. Las anuladas no cuentan. */
+            totales: components["schemas"]["Totales"];
         };
         ListarProveedoresBody: {
             /**
@@ -616,6 +738,32 @@ export interface components {
              * @enum {string}
              */
             estado: "ok";
+        };
+        Totales: {
+            /**
+             * Format: int64
+             * @description Costo, en pesos. Más el IVA da siempre el total.
+             * @example 30000
+             */
+            costo_total: number;
+            /**
+             * Format: int64
+             * @description IVA incluido en el total, en pesos.
+             * @example 5700
+             */
+            iva: number;
+            /**
+             * Format: int64
+             * @description Total pagado, en pesos.
+             * @example 35700
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Unidades compradas.
+             * @example 3
+             */
+            unidades: number;
         };
     };
     responses: never;
@@ -799,6 +947,164 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "corregir-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador de la compra. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorregirCompraBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "anular-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador de la compra. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

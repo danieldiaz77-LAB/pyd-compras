@@ -38,6 +38,58 @@ components:
             - ocasional
           type: string
       type: object
+    Cambio:
+      additionalProperties: false
+      properties:
+        campos:
+          description: Datos que cambiaron. No incluye los montos, que se recalculan.
+          items:
+            $ref: "#/components/schemas/CampoCambiado"
+          type: array
+        fecha:
+          description: Cuándo se hizo.
+          format: date-time
+          type: string
+        tipo:
+          description: Qué se hizo.
+          enum:
+            - correccion
+            - anulacion
+          examples:
+            - correccion
+          type: string
+        usuario_id:
+          description: Usuario de la sesión que hizo el cambio.
+          examples:
+            - 3fa85f64-5717-4562-b3fc-2c963f66afa6
+          type: string
+      required:
+        - tipo
+        - usuario_id
+        - fecha
+        - campos
+      type: object
+    CampoCambiado:
+      additionalProperties: false
+      properties:
+        antes:
+          description: Valor anterior, como texto. No viene si no tenía.
+          examples:
+            - "2"
+          type: string
+        campo:
+          description: Nombre del dato. Las líneas se cuentan desde 0.
+          examples:
+            - lineas[0].cantidad
+          type: string
+        despues:
+          description: Valor nuevo, como texto. No viene si se quitó.
+          examples:
+            - "3"
+          type: string
+      required:
+        - campo
+      type: object
     Compra:
       additionalProperties: false
       properties:
@@ -48,6 +100,11 @@ components:
           format: uri
           readOnly: true
           type: string
+        cambios:
+          description: Correcciones y anulación, de la más antigua a la más reciente.
+          items:
+            $ref: "#/components/schemas/Cambio"
+          type: array
         costo_total:
           description: "Costo de la compra, en pesos: con factura, sin el IVA de las líneas afectas; con boleta, bruto. Más el IVA da siempre el total."
           examples:
@@ -57,6 +114,14 @@ components:
         creado_en:
           description: Cuándo se registró.
           format: date-time
+          type: string
+        estado:
+          description: Una compra anulada conserva sus datos, pero no suma en los totales.
+          enum:
+            - vigente
+            - anulada
+          examples:
+            - vigente
           type: string
         fecha:
           description: Día de la compra.
@@ -145,6 +210,7 @@ components:
       required:
         - lineas
         - creado_en
+        - cambios
         - id
         - numero
         - fecha
@@ -152,6 +218,7 @@ components:
         - proveedor_nombre
         - medio_pago
         - tipo_documento
+        - estado
         - unidades
         - total
         - iva
@@ -166,6 +233,14 @@ components:
             - 30000
           format: int64
           type: integer
+        estado:
+          description: Una compra anulada conserva sus datos, pero no suma en los totales.
+          enum:
+            - vigente
+            - anulada
+          examples:
+            - vigente
+          type: string
         fecha:
           description: Día de la compra.
           examples:
@@ -253,10 +328,76 @@ components:
         - proveedor_nombre
         - medio_pago
         - tipo_documento
+        - estado
         - unidades
         - total
         - iva
         - costo_total
+      type: object
+    CorregirCompraBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/api/schemas/CorregirCompraBody.json
+          format: uri
+          readOnly: true
+          type: string
+        fecha:
+          description: Nuevo día de la compra.
+          examples:
+            - "2027-01-15"
+          format: date
+          type: string
+        lineas:
+          description: Reemplaza la lista completa de productos.
+          items:
+            $ref: "#/components/schemas/NuevaLinea"
+          maxItems: 200
+          minItems: 1
+          type: array
+        medio_pago:
+          description: Nuevo medio de pago.
+          enum:
+            - transferencia
+            - efectivo
+            - debito
+            - credito
+          examples:
+            - transferencia
+          type: string
+        numero_documento:
+          description: Nuevo número de la factura o boleta. Vacío lo borra.
+          examples:
+            - F-1234
+          maxLength: 50
+          type: string
+        proveedor_id:
+          description: Nuevo proveedor, ya registrado.
+          examples:
+            - 3fa85f64-5717-4562-b3fc-2c963f66afa6
+          format: uuid
+          maxLength: 36
+          minLength: 36
+          type: string
+        tipo_documento:
+          description: Nuevo tipo de documento. Recalcula el costo.
+          enum:
+            - factura
+            - boleta
+          examples:
+            - factura
+          type: string
+        ubicacion:
+          description: Nueva ubicación de ingreso.
+          enum:
+            - bodega
+            - tienda
+            - tienda_movil
+          examples:
+            - bodega
+          type: string
       type: object
     CrearProveedorBody:
       additionalProperties: false
@@ -426,14 +567,18 @@ components:
             $ref: "#/components/schemas/CompraResumen"
           type: array
         total:
-          description: Cantidad de compras que cumplen los filtros.
+          description: Cantidad de compras que cumplen los filtros, con las anuladas.
           examples:
             - 1
           format: int64
           type: integer
+        totales:
+          $ref: "#/components/schemas/Totales"
+          description: Suma de las compras vigentes que cumplen los filtros. Las anuladas no cuentan.
       required:
         - compras
         - total
+        - totales
       type: object
     ListarProveedoresBody:
       additionalProperties: false
@@ -651,6 +796,39 @@ components:
       required:
         - estado
       type: object
+    Totales:
+      additionalProperties: false
+      properties:
+        costo_total:
+          description: Costo, en pesos. Más el IVA da siempre el total.
+          examples:
+            - 30000
+          format: int64
+          type: integer
+        iva:
+          description: IVA incluido en el total, en pesos.
+          examples:
+            - 5700
+          format: int64
+          type: integer
+        total:
+          description: Total pagado, en pesos.
+          examples:
+            - 35700
+          format: int64
+          type: integer
+        unidades:
+          description: Unidades compradas.
+          examples:
+            - 3
+          format: int64
+          type: integer
+      required:
+        - unidades
+        - total
+        - iva
+        - costo_total
+      type: object
   securitySchemes:
     bearer:
       bearerFormat: JWT
@@ -669,7 +847,7 @@ openapi: 3.1.0
 paths:
   /api/compras:
     get:
-      description: Devuelve las compras sin sus líneas, de la más reciente a la más antigua. Los filtros se combinan.
+      description: Devuelve las compras sin sus líneas, de la más reciente a la más antigua. Los filtros se combinan. Las anuladas aparecen con su estado, pero no suman en los totales.
       operationId: listar-compras
       parameters:
         - description: Primer día del período, incluido.
@@ -803,7 +981,7 @@ paths:
       x-permiso: compras:operar
   /api/compras/{id}:
     get:
-      description: Devuelve una compra con sus líneas.
+      description: Devuelve una compra con sus líneas y sus cambios.
       operationId: obtener-compra
       parameters:
         - description: Identificador de la compra.
@@ -860,6 +1038,141 @@ paths:
       tags:
         - compras
       x-permiso: compras:consultar
+    patch:
+      description: Cambia solo los campos enviados, recalcula los montos y registra quién lo hizo. Responde 409 si la compra está anulada. No cambia el costo ni el stock en otros servicios.
+      operationId: corregir-compra
+      parameters:
+        - description: Identificador de la compra.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador de la compra.
+            format: uuid
+            maxLength: 36
+            minLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CorregirCompraBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Compra"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      security:
+        - sesion: []
+        - bearer: []
+      summary: Corrige una compra
+      tags:
+        - compras
+      x-permiso: compras:operar
+  /api/compras/{id}/anulacion:
+    post:
+      description: Marca la compra como anulada y registra quién lo hizo. No la borra y no se puede deshacer. Responde 409 si ya está anulada. No cambia el stock en otros servicios.
+      operationId: anular-compra
+      parameters:
+        - description: Identificador de la compra.
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Identificador de la compra.
+            format: uuid
+            maxLength: 36
+            minLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Compra"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      security:
+        - sesion: []
+        - bearer: []
+      summary: Anula una compra
+      tags:
+        - compras
+      x-permiso: compras:operar
   /api/proveedores:
     get:
       description: Devuelve todos los proveedores, ordenados por nombre.

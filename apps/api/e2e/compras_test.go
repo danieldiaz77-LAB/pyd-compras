@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Los productos son de otro servicio: aquí basta con textos distintos.
@@ -27,26 +28,57 @@ type datosLinea struct {
 }
 
 type datosCompra struct {
-	ID              string       `json:"id"`
-	Numero          int64        `json:"numero"`
-	Fecha           string       `json:"fecha"`
-	ProveedorID     string       `json:"proveedor_id"`
-	ProveedorNombre string       `json:"proveedor_nombre"`
-	MedioPago       string       `json:"medio_pago"`
-	TipoDocumento   string       `json:"tipo_documento"`
-	NumeroDocumento *string      `json:"numero_documento"`
-	Ubicacion       *string      `json:"ubicacion"`
-	Unidades        int64        `json:"unidades"`
-	Total           int64        `json:"total"`
-	IVA             int64        `json:"iva"`
-	CostoTotal      int64        `json:"costo_total"`
-	Lineas          []datosLinea `json:"lineas"`
+	ID              string        `json:"id"`
+	Numero          int64         `json:"numero"`
+	Fecha           string        `json:"fecha"`
+	ProveedorID     string        `json:"proveedor_id"`
+	ProveedorNombre string        `json:"proveedor_nombre"`
+	MedioPago       string        `json:"medio_pago"`
+	TipoDocumento   string        `json:"tipo_documento"`
+	NumeroDocumento *string       `json:"numero_documento"`
+	Ubicacion       *string       `json:"ubicacion"`
+	Estado          string        `json:"estado"`
+	Unidades        int64         `json:"unidades"`
+	Total           int64         `json:"total"`
+	IVA             int64         `json:"iva"`
+	CostoTotal      int64         `json:"costo_total"`
+	Lineas          []datosLinea  `json:"lineas"`
+	Cambios         []datosCambio `json:"cambios"`
 }
 
-// String muestra el número, la ubicación, el descuento y la exención solo cuando
-// los hay.
+type datosCambio struct {
+	Tipo      string    `json:"tipo"`
+	UsuarioID string    `json:"usuario_id"`
+	Fecha     time.Time `json:"fecha"`
+	Campos    []struct {
+		Campo   string  `json:"campo"`
+		Antes   *string `json:"antes"`
+		Despues *string `json:"despues"`
+	} `json:"campos"`
+}
+
+// String muestra con un guion el valor que no viene en la respuesta.
+func (c datosCambio) String() string {
+	valor := func(texto *string) string {
+		if texto == nil {
+			return "—"
+		}
+		return fmt.Sprintf("%q", *texto)
+	}
+	texto := c.Tipo + " de " + c.UsuarioID
+	for _, campo := range c.Campos {
+		texto += fmt.Sprintf(" · %s: %s → %s", campo.Campo, valor(campo.Antes), valor(campo.Despues))
+	}
+	return texto
+}
+
+// String muestra el número, la ubicación, el descuento, la exención y el estado
+// anulada solo cuando los hay.
 func (c datosCompra) String() string {
 	texto := fmt.Sprintf("n.º %d · %s · %s · %s · %s · %d u · total %d = costo %d + IVA %d", c.Numero, c.Fecha, c.ProveedorNombre, c.TipoDocumento, c.MedioPago, c.Unidades, c.Total, c.CostoTotal, c.IVA)
+	if c.Estado != "vigente" {
+		texto += " · " + strings.ToUpper(c.Estado)
+	}
 	if c.NumeroDocumento != nil {
 		texto += fmt.Sprintf(" · documento %q", *c.NumeroDocumento)
 	}
@@ -69,6 +101,16 @@ func (c datosCompra) String() string {
 type listaCompras struct {
 	Compras []datosCompra `json:"compras"`
 	Total   int           `json:"total"`
+	Totales struct {
+		Unidades   int64 `json:"unidades"`
+		Total      int64 `json:"total"`
+		IVA        int64 `json:"iva"`
+		CostoTotal int64 `json:"costo_total"`
+	} `json:"totales"`
+}
+
+func (l listaCompras) String() string {
+	return fmt.Sprintf("%d compras · suman %d u · total %d = costo %d + IVA %d", l.Total, l.Totales.Unidades, l.Totales.Total, l.Totales.CostoTotal, l.Totales.IVA)
 }
 
 func lineaCompra(producto string, cantidad, valor any) map[string]any {
@@ -183,7 +225,7 @@ func TestComprasReal(t *testing.T) {
 	} {
 		lista = listaCompras{}
 		cliente.exigir(200, http.MethodGet, "/api/compras"+filtro.consulta, nil, &lista)
-		i.linea("%s: total %d", filtro.nombre, lista.Total)
+		i.linea("%s: %s", filtro.nombre, lista)
 		for _, c := range lista.Compras {
 			if c.Lineas != nil {
 				t.Errorf("el listado no debe traer líneas: %s", c)

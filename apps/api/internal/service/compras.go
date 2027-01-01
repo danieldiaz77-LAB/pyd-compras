@@ -41,11 +41,14 @@ type NuevaLinea struct {
 	AfectoIVA     bool
 }
 
+// Estados de una compra.
+const (
+	estadoVigente = "vigente"
+	estadoAnulada = "anulada"
+)
+
 // RegistrarCompra revisa los datos, calcula los montos y guarda la compra.
 func (s *Compras) RegistrarCompra(ctx context.Context, datos NuevaCompra) (store.Compra, error) {
-	if err := revisarCompra(datos); err != nil {
-		return store.Compra{}, err
-	}
 	compra := store.Compra{
 		ID:              nuevoID(),
 		Fecha:           datos.Fecha,
@@ -54,10 +57,22 @@ func (s *Compras) RegistrarCompra(ctx context.Context, datos NuevaCompra) (store
 		TipoDocumento:   datos.TipoDocumento,
 		NumeroDocumento: strings.TrimSpace(datos.NumeroDocumento),
 		Ubicacion:       datos.Ubicacion,
+		Lineas:          lineasNuevas(datos.Lineas),
+		Estado:          estadoVigente,
 		CreadoEn:        time.Now().UTC(),
 	}
-	for _, linea := range datos.Lineas {
-		compra.Lineas = append(compra.Lineas, store.Linea{
+	if err := revisarCompra(compra); err != nil {
+		return store.Compra{}, err
+	}
+	calcular(&compra)
+	compra, err := s.store.RegistrarCompra(ctx, compra)
+	return compra, proveedorComoCampo(err)
+}
+
+func lineasNuevas(datos []NuevaLinea) []store.Linea {
+	lineas := make([]store.Linea, 0, len(datos))
+	for _, linea := range datos {
+		lineas = append(lineas, store.Linea{
 			ProductoID:    linea.ProductoID,
 			Cantidad:      linea.Cantidad,
 			ValorUnitario: linea.ValorUnitario,
@@ -65,16 +80,20 @@ func (s *Compras) RegistrarCompra(ctx context.Context, datos NuevaCompra) (store
 			AfectoIVA:     linea.AfectoIVA,
 		})
 	}
-	calcular(&compra)
-	compra, err := s.store.RegistrarCompra(ctx, compra)
-	if errors.Is(err, store.ErrProveedorNoExiste) {
-		// Aquí el proveedor es un dato de la compra, no el recurso que se busca.
-		return store.Compra{}, &ErrorCampo{Campo: "proveedor_id", Mensaje: "El proveedor no existe."}
-	}
-	return compra, err
+	return lineas
 }
 
-// ListarCompras devuelve las compras que cumplen todos los filtros enviados.
+// proveedorComoCampo cambia el error de un proveedor que no existe: en una
+// compra es un dato por corregir, no el recurso que se busca.
+func proveedorComoCampo(err error) error {
+	if errors.Is(err, store.ErrProveedorNoExiste) {
+		return &ErrorCampo{Campo: "proveedor_id", Mensaje: "El proveedor no existe."}
+	}
+	return err
+}
+
+// ListarCompras devuelve las compras que cumplen todos los filtros enviados,
+// también las anuladas.
 func (s *Compras) ListarCompras(ctx context.Context, filtro store.FiltroCompras) ([]store.Compra, error) {
 	if err := revisar(regla{
 		filtro.Desde == nil || filtro.Hasta == nil || !filtro.Hasta.Before(*filtro.Desde),
@@ -85,17 +104,40 @@ func (s *Compras) ListarCompras(ctx context.Context, filtro store.FiltroCompras)
 	return s.store.ListarCompras(ctx, filtro)
 }
 
+// Totales es la suma de varias compras, en pesos.
+type Totales struct {
+	Unidades   int64
+	Total      int64
+	IVA        int64
+	CostoTotal int64
+}
+
+// Totalizar suma solo las compras vigentes: una anulada no cuenta.
+func Totalizar(compras []store.Compra) Totales {
+	var totales Totales
+	for _, compra := range compras {
+		if compra.Estado != estadoVigente {
+			continue
+		}
+		totales.Unidades += compra.Unidades
+		totales.Total += compra.Total
+		totales.IVA += compra.IVA
+		totales.CostoTotal += compra.CostoTotal
+	}
+	return totales
+}
+
 // ObtenerCompra devuelve una compra con sus líneas.
 func (s *Compras) ObtenerCompra(ctx context.Context, id string) (store.Compra, error) {
 	return s.store.ObtenerCompra(ctx, id)
 }
 
-func revisarCompra(datos NuevaCompra) error {
+func revisarCompra(compra store.Compra) error {
 	reglas := []regla{
-		{len(datos.Lineas) > 0, "lineas", "La compra debe tener al menos un producto."},
-		{len(datos.Lineas) <= maximoLineas, "lineas", "La compra tiene demasiadas líneas."},
+		{len(compra.Lineas) > 0, "lineas", "La compra debe tener al menos un producto."},
+		{len(compra.Lineas) <= maximoLineas, "lineas", "La compra tiene demasiadas líneas."},
 	}
-	for i, linea := range datos.Lineas {
+	for i, linea := range compra.Lineas {
 		campo := fmt.Sprintf("lineas[%d].", i)
 		reglas = append(reglas,
 			regla{linea.ProductoID != "", campo + "producto_id", "Falta el producto."},

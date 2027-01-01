@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"net/http"
+	"strconv"
 	"sync"
 	"testing"
 )
@@ -84,5 +85,25 @@ func TestPeticionesSimultaneasReal(t *testing.T) {
 		return cliente.pedir(http.MethodPost, "/api/proveedores", con(proveedor("Con RUT", "fijo"), "rut", escrituras[numero%2]), nil)
 	})
 	i.linea("20 proveedores a la vez con el mismo RUT: %d creado, %d rechazados con 409", estados[201], estados[409])
+
+	// Cada corrección pone un valor distinto, así que cada una debe quedar registrada.
+	rutaCompra := "/api/compras/" + compras.Compras[0].ID
+	estados = simultaneas(20, func(numero int) respuestaAPI {
+		return cliente.pedir(http.MethodPatch, rutaCompra, map[string]any{"numero_documento": strconv.Itoa(numero + 1)}, nil)
+	})
+	var corregida datosCompra
+	cliente.exigir(200, http.MethodGet, rutaCompra, nil, &corregida)
+	encadenados := 0
+	for n, cambio := range corregida.Cambios {
+		if n == 0 || *cambio.Campos[0].Antes == *corregida.Cambios[n-1].Campos[0].Despues {
+			encadenados++
+		}
+	}
+	i.linea("20 correcciones a la vez de una compra: %d aceptadas, %d registradas, %d parten del valor que dejó la anterior", estados[200], len(corregida.Cambios), encadenados)
+
+	estados = simultaneas(20, func(int) respuestaAPI {
+		return cliente.pedir(http.MethodPost, rutaCompra+"/anulacion", nil, nil)
+	})
+	i.linea("20 anulaciones a la vez de una compra: %d aceptada, %d rechazadas con 409", estados[200], estados[409])
 	i.comparar(t, "concurrencia.golden.md")
 }

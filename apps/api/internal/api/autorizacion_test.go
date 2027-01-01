@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -89,6 +90,32 @@ func TestPermisosDelTokenLleganAAutorizar(t *testing.T) {
 			}
 			if caso.esperado >= 400 && respuesta.Header().Get("Content-Type") != "application/problem+json" {
 				t.Fatalf("content-type: %q", respuesta.Header().Get("Content-Type"))
+			}
+		})
+	}
+}
+
+// Un cambio sin autor no se guarda: sin `sub`, o sin pasar por Proteger, es 401.
+func TestAutorDeUnCambio(t *testing.T) {
+	for _, caso := range []struct {
+		nombre, esperado string
+		acceso           *acceso
+	}{
+		{"con sesión", "usuario-1", &acceso{usuarioID: "usuario-1"}},
+		{"sin autenticación, en dev y test", autorSinSesion, &acceso{sinAutenticacion: true}},
+		{"sesión sin sub", "", &acceso{permisos: []string{permisoOperar}}},
+		{"sub en blanco", "", &acceso{usuarioID: "  "}},
+		{"sin pasar por Proteger", "", nil},
+	} {
+		t.Run(caso.nombre, func(t *testing.T) {
+			peticion := httptest.NewRequest(http.MethodGet, "/", nil)
+			if caso.acceso != nil {
+				peticion = conAcceso(peticion, *caso.acceso)
+			}
+			quien, err := autor(peticion.Context())
+			var estado huma.StatusError
+			if quien != caso.esperado || (caso.esperado == "") != (errors.As(err, &estado) && estado.GetStatus() == http.StatusUnauthorized) {
+				t.Fatalf("autor %q, error %v", quien, err)
 			}
 		})
 	}

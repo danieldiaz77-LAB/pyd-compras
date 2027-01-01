@@ -50,11 +50,32 @@ type Compra struct {
 	Total           int64
 	IVA             int64
 	CostoTotal      int64
+	Estado          string
 	CreadoEn        time.Time
+
+	// Cambios son las correcciones y la anulación, de la más antigua a la más
+	// reciente. Solo se agregan; nunca se editan ni se borran.
+	Cambios []Cambio
 
 	// ProveedorNombre es el nombre actual del proveedor. Lo completa el store al
 	// leer; no se guarda con la compra.
 	ProveedorNombre string
+}
+
+// Cambio dice quién cambió una compra, cuándo y qué.
+type Cambio struct {
+	Tipo      string
+	UsuarioID string
+	Fecha     time.Time
+	Campos    []CampoCambiado
+}
+
+// CampoCambiado es un dato antes y después del cambio, como texto. Vacío
+// significa que no tenía valor.
+type CampoCambiado struct {
+	Campo   string
+	Antes   string
+	Despues string
 }
 
 // FiltroCompras limita el listado. Un campo vacío no filtra; los demás se
@@ -88,6 +109,9 @@ type Store interface {
 	// RegistrarCompra guarda la compra y le asigna el número siguiente, sin
 	// repetirlo. Responde ErrProveedorNoExiste si el proveedor no está.
 	RegistrarCompra(ctx context.Context, compra Compra) (Compra, error)
+	// ActualizarCompra guarda lo que devuelve cambiar, con su registro de cambios.
+	// Si cambiar falla o el proveedor nuevo no existe, la compra queda como estaba.
+	ActualizarCompra(ctx context.Context, id string, cambiar func(Compra) (Compra, error)) (Compra, error)
 	// ListarCompras las devuelve de la más reciente a la más antigua.
 	ListarCompras(ctx context.Context, filtro FiltroCompras) ([]Compra, error)
 	ObtenerCompra(ctx context.Context, id string) (Compra, error)
