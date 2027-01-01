@@ -23,6 +23,23 @@ import (
 // los permisos en el claim `permisos`, como los entrega Identidad.
 func servidorJWKS(t *testing.T) (string, func(time.Duration, ...string) string) {
 	t.Helper()
+	jwks, firmarDatos := servidorJWKSConDatos(t)
+	return jwks, func(vigencia time.Duration, permisos ...string) string {
+		return firmarDatos(jwt.MapClaims{
+			"sub":      usuarioE2E,
+			"exp":      time.Now().Add(vigencia).Unix(),
+			"permisos": permisos,
+		})
+	}
+}
+
+// usuarioE2E es el usuario de los tokens que firma servidorJWKS.
+const usuarioE2E = "usuario-e2e"
+
+// servidorJWKSConDatos es como servidorJWKS, pero la prueba elige todos los datos
+// del token.
+func servidorJWKSConDatos(t *testing.T) (string, func(jwt.MapClaims) string) {
+	t.Helper()
 	publica, privada, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -39,12 +56,8 @@ func servidorJWKS(t *testing.T) (string, func(time.Duration, ...string) string) 
 		_, _ = w.Write(cuerpo)
 	}))
 	t.Cleanup(servidor.Close)
-	firmar := func(vigencia time.Duration, permisos ...string) string {
-		token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
-			"sub":      "usuario-e2e",
-			"exp":      time.Now().Add(vigencia).Unix(),
-			"permisos": permisos,
-		})
+	firmar := func(datos jwt.MapClaims) string {
+		token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, datos)
 		token.Header["kid"] = "llave-e2e"
 		firmado, err := token.SignedString(privada)
 		if err != nil {

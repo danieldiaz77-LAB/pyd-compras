@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -100,6 +101,9 @@ func (c clienteAPI) pedir(metodo, ruta string, cuerpo, salida any) respuestaAPI 
 	r := respuestaAPI{Estado: respuesta.StatusCode, Location: respuesta.Header.Get("Location"), Contenido: string(contenido)}
 	if r.Estado < 400 {
 		if salida != nil {
+			// Parte en blanco: si no, un campo que no vino conservaría el de una
+			// respuesta anterior.
+			reflect.ValueOf(salida).Elem().SetZero()
 			if err := json.Unmarshal(contenido, salida); err != nil {
 				c.t.Errorf("%s %s: %v: %s", metodo, ruta, err, contenido)
 			}

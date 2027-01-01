@@ -21,7 +21,7 @@ func dia(texto string) time.Time {
 func compraValida(proveedorID string) NuevaCompra {
 	return NuevaCompra{
 		Fecha: dia("2027-01-15"), ProveedorID: proveedorID, MedioPago: "efectivo", TipoDocumento: documentoFactura,
-		Lineas: []NuevaLinea{{ProductoID: "a", Cantidad: 1, ValorUnitario: 11900}, {ProductoID: "b", Cantidad: 2, ValorUnitario: 1000}},
+		Lineas: []NuevaLinea{{ProductoID: "a", Cantidad: 1, ValorUnitario: 11900, AfectoIVA: true}, {ProductoID: "b", Cantidad: 2, ValorUnitario: 1000, AfectoIVA: true}},
 	}
 }
 
@@ -45,6 +45,9 @@ func TestReglasAlRegistrarCompra(t *testing.T) {
 		{"valor cero", func(c *NuevaCompra) { c.Lineas[1].ValorUnitario = 0 }, "lineas[1].valor_unitario"},
 		{"valor negativo", func(c *NuevaCompra) { c.Lineas[0].ValorUnitario = -1 }, "lineas[0].valor_unitario"},
 		{"valor sobre el máximo", func(c *NuevaCompra) { c.Lineas[0].ValorUnitario = maximoValor + 1 }, "lineas[0].valor_unitario"},
+		{"descuento en los límites", func(c *NuevaCompra) { c.Lineas[0].Descuento, c.Lineas[1].Descuento = 0, 100 }, ""},
+		{"descuento negativo", func(c *NuevaCompra) { c.Lineas[0].Descuento = -1 }, "lineas[0].descuento"},
+		{"descuento sobre 100", func(c *NuevaCompra) { c.Lineas[1].Descuento = 101 }, "lineas[1].descuento"},
 		{"proveedor que no existe", func(c *NuevaCompra) { c.ProveedorID = "x" }, "proveedor_id"},
 	} {
 		t.Run(caso.nombre, func(t *testing.T) {
@@ -64,6 +67,26 @@ func TestReglasAlRegistrarCompra(t *testing.T) {
 				t.Fatalf("quedó %+v", compra)
 			}
 		})
+	}
+}
+
+func TestDatosOpcionalesDeLaCompra(t *testing.T) {
+	servicio := Nuevo(store.NuevaMemoria())
+	datos := compraValida(crearProveedor(t, servicio, "Editorial").ID)
+	for _, caso := range []struct{ numero, ubicacion, numeroFinal string }{
+		{"", "", ""},
+		{"  F-1234 ", "tienda_movil", "F-1234"},
+		{"   ", "bodega", ""},
+	} {
+		datos.NumeroDocumento, datos.Ubicacion = caso.numero, caso.ubicacion
+		creada, err := servicio.RegistrarCompra(context.Background(), datos)
+		if err != nil {
+			t.Fatal(err)
+		}
+		leida, err := servicio.ObtenerCompra(context.Background(), creada.ID)
+		if err != nil || leida.NumeroDocumento != caso.numeroFinal || leida.Ubicacion != caso.ubicacion {
+			t.Errorf("con %q y %q quedó %q y %q, error %v", caso.numero, caso.ubicacion, leida.NumeroDocumento, leida.Ubicacion, err)
+		}
 	}
 }
 

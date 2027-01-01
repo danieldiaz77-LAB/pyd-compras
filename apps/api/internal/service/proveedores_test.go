@@ -82,3 +82,51 @@ func TestProveedorQueNoExiste(t *testing.T) {
 		t.Errorf("al editar llegó %v", err)
 	}
 }
+
+func TestRUTDelProveedor(t *testing.T) {
+	ctx := context.Background()
+	servicio := Nuevo(store.NuevaMemoria())
+	conRUT := func(rut string) (store.Proveedor, error) {
+		return servicio.CrearProveedor(ctx, NuevoProveedor{Nombre: "Editorial", Tipo: "fijo", RUT: rut, Direccion: " Calle Ficticia 123 "})
+	}
+	primero, err := conRUT(" 11.111.111-1 ")
+	if err != nil || primero.RUT != "11111111-1" || primero.Direccion != "Calle Ficticia 123" {
+		t.Fatalf("quedó %+v, error %v", primero, err)
+	}
+	_, err = conRUT("11111111-2")
+	exigirCampo(t, err, "rut")
+	if _, err = conRUT("11111111-1"); !errors.Is(err, store.ErrRUTRepetido) {
+		t.Errorf("RUT repetido al crear: llegó %v", err)
+	}
+	// Varios proveedores pueden no tener RUT.
+	segundo := crearProveedor(t, servicio, "Sin RUT")
+	crearProveedor(t, servicio, "Tampoco tiene")
+
+	editar := func(id, rut string) error {
+		_, err := servicio.ActualizarProveedor(ctx, id, CambiosProveedor{RUT: &rut})
+		return err
+	}
+	if err := editar(segundo.ID, "11.111.111-1"); !errors.Is(err, store.ErrRUTRepetido) {
+		t.Errorf("RUT repetido al editar: llegó %v", err)
+	}
+	exigirCampo(t, editar(segundo.ID, "123"), "rut")
+	if quedo, _ := servicio.ObtenerProveedor(ctx, segundo.ID); quedo.RUT != "" {
+		t.Errorf("un cambio rechazado dejó el RUT %q", quedo.RUT)
+	}
+	if err := editar(primero.ID, "11.111.111-1"); err != nil {
+		t.Errorf("repetir el RUT propio no es un conflicto: %v", err)
+	}
+	// Al borrarlo, otro proveedor lo puede usar.
+	if err := editar(primero.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := editar(segundo.ID, "11111111-1"); err != nil {
+		t.Errorf("el RUT borrado sigue ocupado: %v", err)
+	}
+	if _, err := servicio.ActualizarProveedor(ctx, primero.ID, CambiosProveedor{Direccion: puntero("")}); err != nil {
+		t.Fatal(err)
+	}
+	if quedo, _ := servicio.ObtenerProveedor(ctx, primero.ID); quedo.RUT != "" || quedo.Direccion != "" {
+		t.Errorf("no se borraron los datos: %+v", quedo)
+	}
+}

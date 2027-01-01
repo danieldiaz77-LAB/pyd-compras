@@ -39,6 +39,9 @@ func TestAccesoReal(t *testing.T) {
 		{http.MethodGet, "/api/compras", "/api/compras", nil, consultarCompras, 200},
 		{http.MethodPost, "/api/compras", "/api/compras", nuevaCompra, operarCompras, 201},
 		{http.MethodGet, "/api/compras/" + c.ID, "/api/compras/{id}", nil, consultarCompras, 200},
+		{http.MethodPatch, "/api/compras/" + c.ID, "/api/compras/{id}", map[string]any{"medio_pago": "debito"}, operarCompras, 200},
+		// Va al final: una compra anulada ya no se puede corregir.
+		{http.MethodPost, "/api/compras/" + c.ID + "/anulacion", "/api/compras/{id}/anulacion", nil, operarCompras, 200},
 	}
 
 	// La lista de arriba debe ser la del contrato: una operación nueva sin probar,
@@ -101,6 +104,8 @@ func TestAccesoReal(t *testing.T) {
 		i.linea("%s", leido)
 	}
 	i.linea("compras: %d", compras.Total)
+	completo.exigir(200, http.MethodGet, "/api/compras/"+c.ID, nil, &c)
+	i.linea("%s, con %d cambios", c, len(c.Cambios))
 
 	i.seccion("Solo con el permiso correcto")
 	for _, op := range operaciones {
@@ -113,5 +118,13 @@ func TestAccesoReal(t *testing.T) {
 // Sin AUTH_JWKS_URL, que solo se permite en dev y test, no se pide sesión.
 func TestSinJWKSNoPideSesion(t *testing.T) {
 	t.Cleanup(iniciar(t, "test", baseDePrueba(t)))
-	clienteAPI{t: t}.exigir(201, http.MethodPost, "/api/proveedores", proveedor("Local", "fijo"), nil)
+	cliente := clienteAPI{t: t}
+	var p datosProveedor
+	var c datosCompra
+	cliente.exigir(201, http.MethodPost, "/api/proveedores", proveedor("Local", "fijo"), &p)
+	cliente.exigir(201, http.MethodPost, "/api/compras", compra(p.ID, "2027-01-15", "boleta", lineaCompra(productoA, 1, 1)), &c)
+	cliente.exigir(200, http.MethodPost, "/api/compras/"+c.ID+"/anulacion", nil, &c)
+	if len(c.Cambios) != 1 || c.Cambios[0].UsuarioID != "sin-sesion" {
+		t.Fatalf("autor inesperado: %v", c.Cambios)
+	}
 }

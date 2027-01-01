@@ -24,10 +24,12 @@ type reclamos struct {
 }
 
 // acceso es lo que Proteger averiguó de la petición. autorizar lo lee del
-// contexto para decidir si la operación se permite.
+// contexto para decidir si la operación se permite, y autor para saber quién la
+// pidió.
 type acceso struct {
 	sinAutenticacion bool
 	permisos         []string
+	usuarioID        string
 }
 
 type claveAcceso struct{}
@@ -70,7 +72,7 @@ func conAutenticacion(llaves jwt.Keyfunc, siguiente http.Handler) http.Handler {
 			escribirProblem(w, http.StatusUnauthorized, "token inválido", "no se pudo validar el token")
 			return
 		}
-		siguiente.ServeHTTP(w, conAcceso(r, acceso{permisos: datos.Permisos}))
+		siguiente.ServeHTTP(w, conAcceso(r, acceso{permisos: datos.Permisos, usuarioID: datos.Subject}))
 	})
 }
 

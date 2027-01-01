@@ -13,13 +13,13 @@ export interface paths {
         };
         /**
          * Lista las compras
-         * @description Devuelve las compras sin sus líneas, de la más reciente a la más antigua. Los filtros se combinan.
+         * @description Devuelve las compras sin sus líneas, de la más reciente a la más antigua. Los filtros se combinan. Las anuladas aparecen con su estado, pero no suman en los totales.
          */
         get: operations["listar-compras"];
         put?: never;
         /**
          * Registra una compra
-         * @description Registra una compra con sus productos y calcula su costo. Con factura los valores se envían con IVA y el costo queda neto; con boleta queda bruto. No cambia el costo ni el stock en otros servicios.
+         * @description Registra una compra con sus productos y calcula su costo. A cada línea se le aplica su descuento. Con factura los valores se envían con IVA y el costo queda neto, salvo en las líneas exentas; con boleta queda bruto. No cambia el costo ni el stock en otros servicios.
          */
         post: operations["registrar-compra"];
         delete?: never;
@@ -37,11 +37,35 @@ export interface paths {
         };
         /**
          * Obtiene una compra
-         * @description Devuelve una compra con sus líneas.
+         * @description Devuelve una compra con sus líneas y sus cambios.
          */
         get: operations["obtener-compra"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Corrige una compra
+         * @description Cambia solo los campos enviados, recalcula los montos y registra quién lo hizo. Responde 409 si la compra está anulada. No cambia el costo ni el stock en otros servicios.
+         */
+        patch: operations["corregir-compra"];
+        trace?: never;
+    };
+    "/api/compras/{id}/anulacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anula una compra
+         * @description Marca la compra como anulada y registra quién lo hizo. No la borra y no se puede deshacer. Responde 409 si ya está anulada. No cambia el stock en otros servicios.
+         */
+        post: operations["anular-compra"];
         delete?: never;
         options?: never;
         head?: never;
@@ -63,7 +87,7 @@ export interface paths {
         put?: never;
         /**
          * Crea un proveedor
-         * @description Crea un proveedor con su nombre y tipo. El nombre se puede repetir.
+         * @description Crea un proveedor con su nombre y tipo. El RUT y la dirección son opcionales. El nombre se puede repetir; el RUT no.
          */
         post: operations["crear-proveedor"];
         delete?: never;
@@ -142,16 +166,63 @@ export interface components {
              */
             readonly $schema?: string;
             /**
+             * @description Nueva dirección. Vacía la borra.
+             * @example Calle Ficticia 123
+             */
+            direccion?: string;
+            /**
              * @description Nuevo nombre.
              * @example Distribuidora de Ejemplo
              */
             nombre?: string;
+            /**
+             * @description Nuevo RUT. Vacío lo borra.
+             * @example 11111111-1
+             */
+            rut?: string;
             /**
              * @description Nuevo tipo.
              * @example ocasional
              * @enum {string}
              */
             tipo?: "fijo" | "ocasional";
+        };
+        Cambio: {
+            /** @description Datos que cambiaron. No incluye los montos, que se recalculan. */
+            campos: components["schemas"]["CampoCambiado"][];
+            /**
+             * Format: date-time
+             * @description Cuándo se hizo.
+             */
+            fecha: string;
+            /**
+             * @description Qué se hizo.
+             * @example correccion
+             * @enum {string}
+             */
+            tipo: "correccion" | "anulacion";
+            /**
+             * @description Usuario de la sesión que hizo el cambio.
+             * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+             */
+            usuario_id: string;
+        };
+        CampoCambiado: {
+            /**
+             * @description Valor anterior, como texto. No viene si no tenía.
+             * @example 2
+             */
+            antes?: string;
+            /**
+             * @description Nombre del dato. Las líneas se cuentan desde 0.
+             * @example lineas[0].cantidad
+             */
+            campo: string;
+            /**
+             * @description Valor nuevo, como texto. No viene si se quitó.
+             * @example 3
+             */
+            despues?: string;
         };
         Compra: {
             /**
@@ -160,9 +231,11 @@ export interface components {
              * @example https://example.com/api/schemas/Compra.json
              */
             readonly $schema?: string;
+            /** @description Correcciones y anulación, de la más antigua a la más reciente. */
+            cambios: components["schemas"]["Cambio"][];
             /**
              * Format: int64
-             * @description Costo de la compra, en pesos: neto con factura y bruto con boleta. Más el IVA da siempre el total.
+             * @description Costo de la compra, en pesos: con factura, sin el IVA de las líneas afectas; con boleta, bruto. Más el IVA da siempre el total.
              * @example 30000
              */
             costo_total: number;
@@ -171,6 +244,12 @@ export interface components {
              * @description Cuándo se registró.
              */
             creado_en: string;
+            /**
+             * @description Una compra anulada conserva sus datos, pero no suma en los totales.
+             * @example vigente
+             * @enum {string}
+             */
+            estado: "vigente" | "anulada";
             /**
              * Format: date
              * @description Día de la compra.
@@ -185,7 +264,7 @@ export interface components {
             id: string;
             /**
              * Format: int64
-             * @description IVA incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
+             * @description IVA de las líneas afectas incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
              * @example 5700
              */
             iva: number;
@@ -204,6 +283,11 @@ export interface components {
              */
             numero: number;
             /**
+             * @description Número de la factura o boleta. No viene si no se informó.
+             * @example F-1234
+             */
+            numero_documento?: string;
+            /**
              * Format: uuid
              * @description Proveedor de la compra.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -227,6 +311,12 @@ export interface components {
              */
             total: number;
             /**
+             * @description Dónde ingresaron los productos. No viene si no se informó.
+             * @example bodega
+             * @enum {string}
+             */
+            ubicacion?: "bodega" | "tienda" | "tienda_movil";
+            /**
              * Format: int64
              * @description Suma de las cantidades.
              * @example 3
@@ -236,10 +326,16 @@ export interface components {
         CompraResumen: {
             /**
              * Format: int64
-             * @description Costo de la compra, en pesos: neto con factura y bruto con boleta. Más el IVA da siempre el total.
+             * @description Costo de la compra, en pesos: con factura, sin el IVA de las líneas afectas; con boleta, bruto. Más el IVA da siempre el total.
              * @example 30000
              */
             costo_total: number;
+            /**
+             * @description Una compra anulada conserva sus datos, pero no suma en los totales.
+             * @example vigente
+             * @enum {string}
+             */
+            estado: "vigente" | "anulada";
             /**
              * Format: date
              * @description Día de la compra.
@@ -254,7 +350,7 @@ export interface components {
             id: string;
             /**
              * Format: int64
-             * @description IVA incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
+             * @description IVA de las líneas afectas incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
              * @example 5700
              */
             iva: number;
@@ -271,6 +367,11 @@ export interface components {
              */
             numero: number;
             /**
+             * @description Número de la factura o boleta. No viene si no se informó.
+             * @example F-1234
+             */
+            numero_documento?: string;
+            /**
              * Format: uuid
              * @description Proveedor de la compra.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -294,11 +395,62 @@ export interface components {
              */
             total: number;
             /**
+             * @description Dónde ingresaron los productos. No viene si no se informó.
+             * @example bodega
+             * @enum {string}
+             */
+            ubicacion?: "bodega" | "tienda" | "tienda_movil";
+            /**
              * Format: int64
              * @description Suma de las cantidades.
              * @example 3
              */
             unidades: number;
+        };
+        CorregirCompraBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/api/schemas/CorregirCompraBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: date
+             * @description Nuevo día de la compra.
+             * @example 2027-01-15
+             */
+            fecha?: string;
+            /** @description Reemplaza la lista completa de productos. */
+            lineas?: components["schemas"]["NuevaLinea"][];
+            /**
+             * @description Nuevo medio de pago.
+             * @example transferencia
+             * @enum {string}
+             */
+            medio_pago?: "transferencia" | "efectivo" | "debito" | "credito";
+            /**
+             * @description Nuevo número de la factura o boleta. Vacío lo borra.
+             * @example F-1234
+             */
+            numero_documento?: string;
+            /**
+             * Format: uuid
+             * @description Nuevo proveedor, ya registrado.
+             * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
+             */
+            proveedor_id?: string;
+            /**
+             * @description Nuevo tipo de documento. Recalcula el costo.
+             * @example factura
+             * @enum {string}
+             */
+            tipo_documento?: "factura" | "boleta";
+            /**
+             * @description Nueva ubicación de ingreso.
+             * @example bodega
+             * @enum {string}
+             */
+            ubicacion?: "bodega" | "tienda" | "tienda_movil";
         };
         CrearProveedorBody: {
             /**
@@ -308,10 +460,20 @@ export interface components {
              */
             readonly $schema?: string;
             /**
+             * @description Dirección del proveedor. Es opcional.
+             * @example Calle Ficticia 123
+             */
+            direccion?: string;
+            /**
              * @description Nombre del proveedor. Se puede repetir.
              * @example Distribuidora de Ejemplo
              */
             nombre: string;
+            /**
+             * @description RUT con guion, con o sin puntos. Es opcional y no se puede repetir.
+             * @example 11111111-1
+             */
+            rut?: string;
             /**
              * @description Si se le compra de forma habitual o de vez en cuando.
              * @example fijo
@@ -368,6 +530,11 @@ export interface components {
         };
         Linea: {
             /**
+             * @description Si el producto paga IVA.
+             * @example true
+             */
+            afecto_iva: boolean;
+            /**
              * Format: int64
              * @description Unidades compradas.
              * @example 3
@@ -375,10 +542,16 @@ export interface components {
             cantidad: number;
             /**
              * Format: int64
-             * @description Costo por unidad, en pesos: neto con factura y bruto con boleta.
+             * @description Costo por unidad con el descuento aplicado, en pesos: sin IVA si es factura y la línea es afecta.
              * @example 10000
              */
             costo_unitario: number;
+            /**
+             * Format: int64
+             * @description Descuento del proveedor, en porcentaje.
+             * @example 0
+             */
+            descuento: number;
             /**
              * @description Identificador del producto en el servicio de Productos.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -386,13 +559,13 @@ export interface components {
             producto_id: string;
             /**
              * Format: int64
-             * @description Cantidad por valor unitario, en pesos.
+             * @description Cantidad por valor unitario, menos el descuento, en pesos.
              * @example 35700
              */
             total: number;
             /**
              * Format: int64
-             * @description Valor pagado por unidad, en pesos. Con factura incluye IVA.
+             * @description Precio por unidad antes del descuento, en pesos. Con factura incluye IVA si la línea es afecta.
              * @example 11900
              */
             valor_unitario: number;
@@ -408,10 +581,12 @@ export interface components {
             compras: components["schemas"]["CompraResumen"][];
             /**
              * Format: int64
-             * @description Cantidad de compras que cumplen los filtros.
+             * @description Cantidad de compras que cumplen los filtros, con las anuladas.
              * @example 1
              */
             total: number;
+            /** @description Suma de las compras vigentes que cumplen los filtros. Las anuladas no cuentan. */
+            totales: components["schemas"]["Totales"];
         };
         ListarProveedoresBody: {
             /**
@@ -431,11 +606,24 @@ export interface components {
         };
         NuevaLinea: {
             /**
+             * @description Si el producto paga IVA. Si es falso, no se descuenta IVA aunque sea factura.
+             * @default true
+             * @example true
+             */
+            afecto_iva: boolean;
+            /**
              * Format: int64
              * @description Unidades compradas.
              * @example 3
              */
             cantidad: number;
+            /**
+             * Format: int64
+             * @description Descuento del proveedor, en porcentaje entero. Se aplica antes de descontar el IVA.
+             * @default 0
+             * @example 10
+             */
+            descuento: number;
             /**
              * @description Identificador del producto en el servicio de Productos. Se guarda tal como llega, sin comprobar que exista.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -443,7 +631,7 @@ export interface components {
             producto_id: string;
             /**
              * Format: int64
-             * @description Valor pagado por unidad, en pesos. Con factura se envía con IVA incluido.
+             * @description Precio por unidad antes del descuento, en pesos. Con factura se envía con IVA incluido, si la línea es afecta.
              * @example 11900
              */
             valor_unitario: number;
@@ -466,6 +654,11 @@ export interface components {
              */
             creado_en: string;
             /**
+             * @description Dirección del proveedor. No viene si no se conoce.
+             * @example Calle Ficticia 123
+             */
+            direccion?: string;
+            /**
              * Format: uuid
              * @description Identificador del proveedor.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -476,6 +669,11 @@ export interface components {
              * @example Distribuidora de Ejemplo
              */
             nombre: string;
+            /**
+             * @description RUT sin puntos y con guion. No viene si no se conoce.
+             * @example 11111111-1
+             */
+            rut?: string;
             /**
              * @description Si se le compra de forma habitual o de vez en cuando.
              * @example fijo
@@ -505,6 +703,11 @@ export interface components {
              */
             medio_pago: "transferencia" | "efectivo" | "debito" | "credito";
             /**
+             * @description Número de la factura o boleta. Es opcional.
+             * @example F-1234
+             */
+            numero_documento?: string;
+            /**
              * Format: uuid
              * @description Proveedor ya registrado.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -516,6 +719,12 @@ export interface components {
              * @enum {string}
              */
             tipo_documento: "factura" | "boleta";
+            /**
+             * @description Dónde ingresan los productos. Es opcional: si no se envía, la compra queda sin ubicación.
+             * @example bodega
+             * @enum {string}
+             */
+            ubicacion?: "bodega" | "tienda" | "tienda_movil";
         };
         SaludBody: {
             /**
@@ -529,6 +738,32 @@ export interface components {
              * @enum {string}
              */
             estado: "ok";
+        };
+        Totales: {
+            /**
+             * Format: int64
+             * @description Costo, en pesos. Más el IVA da siempre el total.
+             * @example 30000
+             */
+            costo_total: number;
+            /**
+             * Format: int64
+             * @description IVA incluido en el total, en pesos.
+             * @example 5700
+             */
+            iva: number;
+            /**
+             * Format: int64
+             * @description Total pagado, en pesos.
+             * @example 35700
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Unidades compradas.
+             * @example 3
+             */
+            unidades: number;
         };
     };
     responses: never;
@@ -739,6 +974,164 @@ export interface operations {
             };
         };
     };
+    "corregir-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador de la compra. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorregirCompraBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "anular-compra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador de la compra. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Compra"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "listar-proveedores": {
         parameters: {
             query?: never;
@@ -820,6 +1213,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -960,6 +1362,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
