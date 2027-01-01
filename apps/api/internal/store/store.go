@@ -9,11 +9,14 @@ import (
 	"time"
 )
 
-// Proveedor es a quien se le compra. El nombre se puede repetir.
+// Proveedor es a quien se le compra. El nombre se puede repetir; el RUT no. RUT y
+// Direccion quedan vacíos si no se conocen.
 type Proveedor struct {
 	ID            string
 	Nombre        string
 	Tipo          string
+	RUT           string
+	Direccion     string
 	CreadoEn      time.Time
 	ActualizadoEn time.Time
 }
@@ -58,21 +61,23 @@ type FiltroCompras struct {
 	ProductoID  string
 }
 
-// Errores cuando no se encuentra lo que se busca.
+// Errores que el store informa al service.
 var (
 	ErrProveedorNoExiste = errors.New("el proveedor no existe")
 	ErrCompraNoExiste    = errors.New("la compra no existe")
+	ErrRUTRepetido       = errors.New("el RUT ya está registrado")
 )
 
 // Store es todo lo que el service necesita para guardar y leer. Memoria lo
 // implementa en este PR; PostgreSQL la reemplaza en el siguiente.
 type Store interface {
+	// CrearProveedor responde ErrRUTRepetido si otro proveedor tiene el mismo RUT.
 	CrearProveedor(ctx context.Context, proveedor Proveedor) error
 	// ListarProveedores los devuelve ordenados por nombre.
 	ListarProveedores(ctx context.Context) ([]Proveedor, error)
 	ObtenerProveedor(ctx context.Context, id string) (Proveedor, error)
 	// ActualizarProveedor guarda lo que devuelve cambiar. Si cambiar falla, el
-	// proveedor queda como estaba.
+	// proveedor queda como estaba. Responde ErrRUTRepetido igual que al crear.
 	ActualizarProveedor(ctx context.Context, id string, cambiar func(Proveedor) (Proveedor, error)) (Proveedor, error)
 
 	// RegistrarCompra guarda la compra y le asigna el número siguiente, sin

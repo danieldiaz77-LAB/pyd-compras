@@ -27,6 +27,9 @@ func NuevaMemoria() *Memoria {
 func (m *Memoria) CrearProveedor(_ context.Context, proveedor Proveedor) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.rutRepetido(proveedor) {
+		return ErrRUTRepetido
+	}
 	m.proveedores[proveedor.ID] = proveedor
 	return nil
 }
@@ -62,8 +65,25 @@ func (m *Memoria) ActualizarProveedor(_ context.Context, id string, cambiar func
 	if err != nil {
 		return Proveedor{}, err
 	}
+	if m.rutRepetido(nuevo) {
+		return Proveedor{}, ErrRUTRepetido
+	}
 	m.proveedores[id] = nuevo
 	return nuevo, nil
+}
+
+// rutRepetido dice si otro proveedor tiene el mismo RUT. Varios pueden no tener.
+// Se llama con el candado tomado.
+func (m *Memoria) rutRepetido(proveedor Proveedor) bool {
+	if proveedor.RUT == "" {
+		return false
+	}
+	for _, otro := range m.proveedores {
+		if otro.ID != proveedor.ID && otro.RUT == proveedor.RUT {
+			return true
+		}
+	}
+	return false
 }
 
 // RegistrarCompra numera desde 1. Las compras no se borran, así que la cantidad

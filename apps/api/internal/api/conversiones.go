@@ -29,6 +29,9 @@ func errorDeDominio(err error) error {
 		return huma.Error404NotFound("Proveedor no encontrado.")
 	case errors.Is(err, store.ErrCompraNoExiste):
 		return huma.Error404NotFound("Compra no encontrada.")
+	case errors.Is(err, store.ErrRUTRepetido):
+		const mensaje = "Ya hay un proveedor con ese RUT."
+		return huma.Error409Conflict(mensaje, &huma.ErrorDetail{Location: "body.rut", Message: mensaje})
 	}
 	slog.Error("error no esperado", "causa", err.Error())
 	return huma.Error500InternalServerError("No se pudo completar la operación.")

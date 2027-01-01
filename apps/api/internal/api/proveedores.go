@@ -21,19 +21,25 @@ type Proveedor struct {
 	ID            string    `json:"id" format:"uuid" doc:"Identificador del proveedor." example:"3fa85f64-5717-4562-b3fc-2c963f66afa6"`
 	Nombre        string    `json:"nombre" doc:"Nombre del proveedor." example:"Distribuidora de Ejemplo"`
 	Tipo          string    `json:"tipo" enum:"fijo,ocasional" doc:"Si se le compra de forma habitual o de vez en cuando." example:"fijo"`
+	RUT           string    `json:"rut,omitempty" doc:"RUT sin puntos y con guion. No viene si no se conoce." example:"11111111-1"`
+	Direccion     string    `json:"direccion,omitempty" doc:"Dirección del proveedor. No viene si no se conoce." example:"Calle Ficticia 123"`
 	CreadoEn      time.Time `json:"creado_en" doc:"Cuándo se creó."`
 	ActualizadoEn time.Time `json:"actualizado_en" doc:"Cuándo se editó por última vez."`
 }
 
 type CrearProveedorBody struct {
-	Nombre string `json:"nombre" minLength:"1" maxLength:"200" doc:"Nombre del proveedor. Se puede repetir." example:"Distribuidora de Ejemplo"`
-	Tipo   string `json:"tipo" enum:"fijo,ocasional" doc:"Si se le compra de forma habitual o de vez en cuando." example:"fijo"`
+	Nombre    string `json:"nombre" minLength:"1" maxLength:"200" doc:"Nombre del proveedor. Se puede repetir." example:"Distribuidora de Ejemplo"`
+	Tipo      string `json:"tipo" enum:"fijo,ocasional" doc:"Si se le compra de forma habitual o de vez en cuando." example:"fijo"`
+	RUT       string `json:"rut,omitempty" maxLength:"20" doc:"RUT con guion, con o sin puntos. Es opcional y no se puede repetir." example:"11111111-1"`
+	Direccion string `json:"direccion,omitempty" maxLength:"300" doc:"Dirección del proveedor. Es opcional." example:"Calle Ficticia 123"`
 }
 
 // ActualizarProveedorBody usa punteros para distinguir un campo que no se envió.
 type ActualizarProveedorBody struct {
-	Nombre *string `json:"nombre,omitempty" minLength:"1" maxLength:"200" doc:"Nuevo nombre." example:"Distribuidora de Ejemplo"`
-	Tipo   *string `json:"tipo,omitempty" enum:"fijo,ocasional" doc:"Nuevo tipo." example:"ocasional"`
+	Nombre    *string `json:"nombre,omitempty" minLength:"1" maxLength:"200" doc:"Nuevo nombre." example:"Distribuidora de Ejemplo"`
+	Tipo      *string `json:"tipo,omitempty" enum:"fijo,ocasional" doc:"Nuevo tipo." example:"ocasional"`
+	RUT       *string `json:"rut,omitempty" maxLength:"20" doc:"Nuevo RUT. Vacío lo borra." example:"11111111-1"`
+	Direccion *string `json:"direccion,omitempty" maxLength:"300" doc:"Nueva dirección. Vacía la borra." example:"Calle Ficticia 123"`
 }
 
 // ProveedorRuta es el {id} que comparten las rutas de un proveedor.
@@ -83,10 +89,10 @@ func (m *manejadores) registrarProveedores(contrato huma.API) {
 		Method:        http.MethodPost,
 		Path:          "/api/proveedores",
 		Summary:       "Crea un proveedor",
-		Description:   "Crea un proveedor con su nombre y tipo. El nombre se puede repetir.",
+		Description:   "Crea un proveedor con su nombre y tipo. El RUT y la dirección son opcionales. El nombre se puede repetir; el RUT no.",
 		Tags:          etiquetas,
 		DefaultStatus: http.StatusCreated,
-	}), m.crearProveedor)
+	}, http.StatusConflict), m.crearProveedor)
 	huma.Register(contrato, conPermiso(permisoConsultar, huma.Operation{
 		OperationID: "obtener-proveedor",
 		Method:      http.MethodGet,
@@ -102,7 +108,7 @@ func (m *manejadores) registrarProveedores(contrato huma.API) {
 		Summary:     "Edita un proveedor",
 		Description: "Cambia solo los campos enviados.",
 		Tags:        etiquetas,
-	}, http.StatusNotFound), m.actualizarProveedor)
+	}, http.StatusNotFound, http.StatusConflict), m.actualizarProveedor)
 }
 
 func (m *manejadores) listarProveedores(ctx context.Context, _ *struct{}) (*ListarProveedoresOutput, error) {
@@ -115,7 +121,7 @@ func (m *manejadores) listarProveedores(ctx context.Context, _ *struct{}) (*List
 }
 
 func (m *manejadores) crearProveedor(ctx context.Context, entrada *CrearProveedorInput) (*CrearProveedorOutput, error) {
-	proveedor, err := m.servicio.CrearProveedor(ctx, service.NuevoProveedor{Nombre: entrada.Body.Nombre, Tipo: entrada.Body.Tipo})
+	proveedor, err := m.servicio.CrearProveedor(ctx, service.NuevoProveedor(entrada.Body))
 	if err != nil {
 		return nil, errorDeDominio(err)
 	}
@@ -131,10 +137,7 @@ func (m *manejadores) obtenerProveedor(ctx context.Context, entrada *ProveedorRu
 }
 
 func (m *manejadores) actualizarProveedor(ctx context.Context, entrada *ActualizarProveedorInput) (*ProveedorOutput, error) {
-	proveedor, err := m.servicio.ActualizarProveedor(ctx, normalizarID(entrada.ID), service.CambiosProveedor{
-		Nombre: entrada.Body.Nombre,
-		Tipo:   entrada.Body.Tipo,
-	})
+	proveedor, err := m.servicio.ActualizarProveedor(ctx, normalizarID(entrada.ID), service.CambiosProveedor(entrada.Body))
 	if err != nil {
 		return nil, errorDeDominio(err)
 	}
@@ -142,5 +145,5 @@ func (m *manejadores) actualizarProveedor(ctx context.Context, entrada *Actualiz
 }
 
 func proveedorDesdeDominio(p store.Proveedor) Proveedor {
-	return Proveedor{ID: p.ID, Nombre: p.Nombre, Tipo: p.Tipo, CreadoEn: p.CreadoEn, ActualizadoEn: p.ActualizadoEn}
+	return Proveedor(p)
 }

@@ -77,5 +77,12 @@ func TestPeticionesSimultaneasReal(t *testing.T) {
 		}
 	}
 	i.linea("20 veces, dos ediciones de campos distintos: %d aceptadas, %d veces quedaron las dos", aceptados, completos)
+
+	// El mismo RUT escrito de dos formas: solo una alta lo puede tomar.
+	escrituras := []string{"11.111.111-1", "11111111-1"}
+	estados = simultaneas(20, func(numero int) respuestaAPI {
+		return cliente.pedir(http.MethodPost, "/api/proveedores", con(proveedor("Con RUT", "fijo"), "rut", escrituras[numero%2]), nil)
+	})
+	i.linea("20 proveedores a la vez con el mismo RUT: %d creado, %d rechazados con 409", estados[201], estados[409])
 	i.comparar(t, "concurrencia.golden.md")
 }

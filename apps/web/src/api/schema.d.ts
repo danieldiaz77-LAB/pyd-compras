@@ -63,7 +63,7 @@ export interface paths {
         put?: never;
         /**
          * Crea un proveedor
-         * @description Crea un proveedor con su nombre y tipo. El nombre se puede repetir.
+         * @description Crea un proveedor con su nombre y tipo. El RUT y la dirección son opcionales. El nombre se puede repetir; el RUT no.
          */
         post: operations["crear-proveedor"];
         delete?: never;
@@ -142,10 +142,20 @@ export interface components {
              */
             readonly $schema?: string;
             /**
+             * @description Nueva dirección. Vacía la borra.
+             * @example Calle Ficticia 123
+             */
+            direccion?: string;
+            /**
              * @description Nuevo nombre.
              * @example Distribuidora de Ejemplo
              */
             nombre?: string;
+            /**
+             * @description Nuevo RUT. Vacío lo borra.
+             * @example 11111111-1
+             */
+            rut?: string;
             /**
              * @description Nuevo tipo.
              * @example ocasional
@@ -308,10 +318,20 @@ export interface components {
              */
             readonly $schema?: string;
             /**
+             * @description Dirección del proveedor. Es opcional.
+             * @example Calle Ficticia 123
+             */
+            direccion?: string;
+            /**
              * @description Nombre del proveedor. Se puede repetir.
              * @example Distribuidora de Ejemplo
              */
             nombre: string;
+            /**
+             * @description RUT con guion, con o sin puntos. Es opcional y no se puede repetir.
+             * @example 11111111-1
+             */
+            rut?: string;
             /**
              * @description Si se le compra de forma habitual o de vez en cuando.
              * @example fijo
@@ -466,6 +486,11 @@ export interface components {
              */
             creado_en: string;
             /**
+             * @description Dirección del proveedor. No viene si no se conoce.
+             * @example Calle Ficticia 123
+             */
+            direccion?: string;
+            /**
              * Format: uuid
              * @description Identificador del proveedor.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -476,6 +501,11 @@ export interface components {
              * @example Distribuidora de Ejemplo
              */
             nombre: string;
+            /**
+             * @description RUT sin puntos y con guion. No viene si no se conoce.
+             * @example 11111111-1
+             */
+            rut?: string;
             /**
              * @description Si se le compra de forma habitual o de vez en cuando.
              * @example fijo
@@ -827,6 +857,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -960,6 +999,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

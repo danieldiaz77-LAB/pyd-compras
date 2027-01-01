@@ -10,12 +10,23 @@ import (
 )
 
 type datosProveedor struct {
-	ID     string `json:"id"`
-	Nombre string `json:"nombre"`
-	Tipo   string `json:"tipo"`
+	ID        string  `json:"id"`
+	Nombre    string  `json:"nombre"`
+	Tipo      string  `json:"tipo"`
+	RUT       *string `json:"rut"`
+	Direccion *string `json:"direccion"`
 }
 
-func (p datosProveedor) String() string { return fmt.Sprintf("%s · %s", p.Nombre, p.Tipo) }
+// String muestra el RUT y la dirección solo si vienen en la respuesta.
+func (p datosProveedor) String() string {
+	texto := fmt.Sprintf("%s · %s", p.Nombre, p.Tipo)
+	for _, opcional := range []*string{p.RUT, p.Direccion} {
+		if opcional != nil {
+			texto += fmt.Sprintf(" · %q", *opcional)
+		}
+	}
+	return texto
+}
 
 type listaProveedores struct {
 	Proveedores []datosProveedor `json:"proveedores"`
@@ -51,6 +62,20 @@ func TestProveedoresReal(t *testing.T) {
 	r = admin.exigir(200, http.MethodGet, "/api/proveedores/"+strings.ToUpper(fijo.ID), nil, &leido)
 	i.linea("leer con el id en mayúsculas: %s → %s", r, leido)
 
+	i.seccion("RUT y dirección")
+	var conRUT datosProveedor
+	r = admin.exigir(201, http.MethodPost, "/api/proveedores", con(con(proveedor("Juguetes de Ejemplo", "fijo"), "rut", "11.111.111-1"), "direccion", " Calle Ficticia 123 "), &conRUT)
+	i.linea("crear con RUT con puntos y dirección: %s → %s", r, conRUT)
+	rutaConRUT := "/api/proveedores/" + conRUT.ID
+	r = admin.exigir(200, http.MethodPatch, rutaConRUT, map[string]any{"rut": "11111111-1"}, &leido)
+	i.linea("repetir el RUT propio: %s → %s", r, leido)
+	r = admin.exigir(200, http.MethodPatch, rutaConRUT, map[string]any{"rut": "1.000.005-k"}, &leido)
+	i.linea("cambiar el RUT por uno con k minúscula: %s → %s", r, leido)
+	var sinDatos datosProveedor
+	r = admin.exigir(200, http.MethodPatch, rutaConRUT, map[string]any{"rut": "", "direccion": ""}, &sinDatos)
+	i.linea("borrar los dos: %s → %s", r, sinDatos)
+	admin.exigir(200, http.MethodPatch, rutaConRUT, map[string]any{"rut": "11111111-1"}, nil)
+
 	i.seccion("Rechazos al crear")
 	valido := proveedor("Rechazado", "fijo")
 	alCrear := func(nombre string, cuerpo any, estado int, campo string) rechazo {
@@ -63,6 +88,11 @@ func TestProveedoresReal(t *testing.T) {
 		alCrear("nombre de 201 letras", con(valido, "nombre", strings.Repeat("a", 201)), 422, "body.nombre"),
 		alCrear("sin tipo", con(valido, "tipo", nil), 422, "body.tipo"),
 		alCrear("tipo inventado", con(valido, "tipo", "mayorista"), 422, "body.tipo"),
+		alCrear("RUT con dígito verificador incorrecto", con(valido, "rut", "11111111-2"), 422, "body.rut"),
+		alCrear("RUT sin guion", con(valido, "rut", "111111111"), 422, "body.rut"),
+		alCrear("RUT de otro proveedor", con(valido, "rut", "11111111-1"), 409, "body.rut"),
+		alCrear("RUT de otro proveedor, con puntos", con(valido, "rut", "11.111.111-1"), 409, "body.rut"),
+		alCrear("dirección de 301 letras", con(valido, "direccion", strings.Repeat("a", 301)), 422, "body.direccion"),
 		alCrear("campo desconocido", con(valido, "rubro", "Libros"), 422, "body.rubro"),
 		alCrear("campo repetido en mayúsculas", con(valido, "NOMBRE", ""), 422, "body.NOMBRE"),
 		alCrear("JSON mal formado", "{", 400, "body"),
@@ -83,6 +113,8 @@ func TestProveedoresReal(t *testing.T) {
 	admin.comprobarRechazos(i, []rechazo{
 		alEditar("un dato bueno y uno malo", map[string]any{"tipo": "fijo", "nombre": "  "}, "body.nombre"),
 		alEditar("tipo inventado", map[string]any{"tipo": "mayorista"}, "body.tipo"),
+		alEditar("RUT inválido", map[string]any{"rut": "123"}, "body.rut"),
+		{"RUT de otro proveedor", http.MethodPatch, ruta, map[string]any{"rut": "11.111.111-1"}, 409, "body.rut"},
 		alEditar("cambiar el id", map[string]any{"id": idInexistente}, "body.id"),
 		{"editar uno que no existe", http.MethodPatch, "/api/proveedores/" + idInexistente, map[string]any{"nombre": "X"}, 404, ""},
 		{"leer uno que no existe", http.MethodGet, "/api/proveedores/" + idInexistente, nil, 404, ""},

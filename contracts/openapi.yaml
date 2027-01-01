@@ -10,12 +10,24 @@ components:
           format: uri
           readOnly: true
           type: string
+        direccion:
+          description: Nueva dirección. Vacía la borra.
+          examples:
+            - Calle Ficticia 123
+          maxLength: 300
+          type: string
         nombre:
           description: Nuevo nombre.
           examples:
             - Distribuidora de Ejemplo
           maxLength: 200
           minLength: 1
+          type: string
+        rut:
+          description: Nuevo RUT. Vacío lo borra.
+          examples:
+            - 11111111-1
+          maxLength: 20
           type: string
         tipo:
           description: Nuevo tipo.
@@ -228,12 +240,24 @@ components:
           format: uri
           readOnly: true
           type: string
+        direccion:
+          description: Dirección del proveedor. Es opcional.
+          examples:
+            - Calle Ficticia 123
+          maxLength: 300
+          type: string
         nombre:
           description: Nombre del proveedor. Se puede repetir.
           examples:
             - Distribuidora de Ejemplo
           maxLength: 200
           minLength: 1
+          type: string
+        rut:
+          description: RUT con guion, con o sin puntos. Es opcional y no se puede repetir.
+          examples:
+            - 11111111-1
+          maxLength: 20
           type: string
         tipo:
           description: Si se le compra de forma habitual o de vez en cuando.
@@ -445,6 +469,11 @@ components:
           description: Cuándo se creó.
           format: date-time
           type: string
+        direccion:
+          description: Dirección del proveedor. No viene si no se conoce.
+          examples:
+            - Calle Ficticia 123
+          type: string
         id:
           description: Identificador del proveedor.
           examples:
@@ -455,6 +484,11 @@ components:
           description: Nombre del proveedor.
           examples:
             - Distribuidora de Ejemplo
+          type: string
+        rut:
+          description: RUT sin puntos y con guion. No viene si no se conoce.
+          examples:
+            - 11111111-1
           type: string
         tipo:
           description: Si se le compra de forma habitual o de vez en cuando.
@@ -792,7 +826,7 @@ paths:
         - proveedores
       x-permiso: compras:consultar
     post:
-      description: Crea un proveedor con su nombre y tipo. El nombre se puede repetir.
+      description: Crea un proveedor con su nombre y tipo. El RUT y la dirección son opcionales. El nombre se puede repetir; el RUT no.
       operationId: crear-proveedor
       requestBody:
         content:
@@ -824,6 +858,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Forbidden
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
         "422":
           content:
             application/problem+json:
@@ -947,6 +987,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
         "422":
           content:
             application/problem+json:
