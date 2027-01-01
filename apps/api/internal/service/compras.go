@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/danieldiaz77-LAB/pyd-compras/apps/api/internal/store"
@@ -17,21 +18,27 @@ const (
 	maximoValor    = 100_000_000
 )
 
-// NuevaCompra son los datos para registrar una compra. El medio de pago y el
-// tipo de documento los limita el contrato con su lista de valores.
+// NuevaCompra son los datos para registrar una compra. El medio de pago, el tipo
+// de documento y la ubicación los limita el contrato con su lista de valores.
+// NumeroDocumento y Ubicacion son opcionales: si faltan, quedan vacíos.
 type NuevaCompra struct {
-	Fecha         time.Time
-	ProveedorID   string
-	MedioPago     string
-	TipoDocumento string
-	Lineas        []NuevaLinea
+	Fecha           time.Time
+	ProveedorID     string
+	MedioPago       string
+	TipoDocumento   string
+	NumeroDocumento string
+	Ubicacion       string
+	Lineas          []NuevaLinea
 }
 
-// NuevaLinea es un producto comprado. Con factura, ValorUnitario incluye IVA.
+// NuevaLinea es un producto comprado. ValorUnitario es el precio antes del
+// descuento; con factura, incluye IVA si la línea es afecta.
 type NuevaLinea struct {
 	ProductoID    string
 	Cantidad      int64
 	ValorUnitario int64
+	Descuento     int64
+	AfectoIVA     bool
 }
 
 // RegistrarCompra revisa los datos, calcula los montos y guarda la compra.
@@ -40,18 +47,22 @@ func (s *Compras) RegistrarCompra(ctx context.Context, datos NuevaCompra) (store
 		return store.Compra{}, err
 	}
 	compra := store.Compra{
-		ID:            nuevoID(),
-		Fecha:         datos.Fecha,
-		ProveedorID:   datos.ProveedorID,
-		MedioPago:     datos.MedioPago,
-		TipoDocumento: datos.TipoDocumento,
-		CreadoEn:      time.Now().UTC(),
+		ID:              nuevoID(),
+		Fecha:           datos.Fecha,
+		ProveedorID:     datos.ProveedorID,
+		MedioPago:       datos.MedioPago,
+		TipoDocumento:   datos.TipoDocumento,
+		NumeroDocumento: strings.TrimSpace(datos.NumeroDocumento),
+		Ubicacion:       datos.Ubicacion,
+		CreadoEn:        time.Now().UTC(),
 	}
 	for _, linea := range datos.Lineas {
 		compra.Lineas = append(compra.Lineas, store.Linea{
 			ProductoID:    linea.ProductoID,
 			Cantidad:      linea.Cantidad,
 			ValorUnitario: linea.ValorUnitario,
+			Descuento:     linea.Descuento,
+			AfectoIVA:     linea.AfectoIVA,
 		})
 	}
 	calcular(&compra)
@@ -92,6 +103,7 @@ func revisarCompra(datos NuevaCompra) error {
 			regla{linea.Cantidad <= maximaCantidad, campo + "cantidad", "La cantidad es demasiado alta."},
 			regla{linea.ValorUnitario > 0, campo + "valor_unitario", "El valor unitario debe ser mayor que cero."},
 			regla{linea.ValorUnitario <= maximoValor, campo + "valor_unitario", "El valor unitario es demasiado alto."},
+			regla{linea.Descuento >= 0 && linea.Descuento <= 100, campo + "descuento", "El descuento debe estar entre 0 y 100."},
 		)
 	}
 	return revisar(reglas...)

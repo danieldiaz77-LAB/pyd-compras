@@ -49,7 +49,7 @@ components:
           readOnly: true
           type: string
         costo_total:
-          description: "Costo de la compra, en pesos: neto con factura y bruto con boleta. Más el IVA da siempre el total."
+          description: "Costo de la compra, en pesos: con factura, sin el IVA de las líneas afectas; con boleta, bruto. Más el IVA da siempre el total."
           examples:
             - 30000
           format: int64
@@ -71,7 +71,7 @@ components:
           format: uuid
           type: string
         iva:
-          description: "IVA incluido en el total, en pesos. Con boleta es 0: el costo queda bruto."
+          description: "IVA de las líneas afectas incluido en el total, en pesos. Con boleta es 0: el costo queda bruto."
           examples:
             - 5700
           format: int64
@@ -97,6 +97,11 @@ components:
             - 1
           format: int64
           type: integer
+        numero_documento:
+          description: Número de la factura o boleta. No viene si no se informó.
+          examples:
+            - F-1234
+          type: string
         proveedor_id:
           description: Proveedor de la compra.
           examples:
@@ -122,6 +127,15 @@ components:
             - 35700
           format: int64
           type: integer
+        ubicacion:
+          description: Dónde ingresaron los productos. No viene si no se informó.
+          enum:
+            - bodega
+            - tienda
+            - tienda_movil
+          examples:
+            - bodega
+          type: string
         unidades:
           description: Suma de las cantidades.
           examples:
@@ -147,7 +161,7 @@ components:
       additionalProperties: false
       properties:
         costo_total:
-          description: "Costo de la compra, en pesos: neto con factura y bruto con boleta. Más el IVA da siempre el total."
+          description: "Costo de la compra, en pesos: con factura, sin el IVA de las líneas afectas; con boleta, bruto. Más el IVA da siempre el total."
           examples:
             - 30000
           format: int64
@@ -165,7 +179,7 @@ components:
           format: uuid
           type: string
         iva:
-          description: "IVA incluido en el total, en pesos. Con boleta es 0: el costo queda bruto."
+          description: "IVA de las líneas afectas incluido en el total, en pesos. Con boleta es 0: el costo queda bruto."
           examples:
             - 5700
           format: int64
@@ -186,6 +200,11 @@ components:
             - 1
           format: int64
           type: integer
+        numero_documento:
+          description: Número de la factura o boleta. No viene si no se informó.
+          examples:
+            - F-1234
+          type: string
         proveedor_id:
           description: Proveedor de la compra.
           examples:
@@ -211,6 +230,15 @@ components:
             - 35700
           format: int64
           type: integer
+        ubicacion:
+          description: Dónde ingresaron los productos. No viene si no se informó.
+          enum:
+            - bodega
+            - tienda
+            - tienda_movil
+          examples:
+            - bodega
+          type: string
         unidades:
           description: Suma de las cantidades.
           examples:
@@ -333,6 +361,11 @@ components:
     Linea:
       additionalProperties: false
       properties:
+        afecto_iva:
+          description: Si el producto paga IVA.
+          examples:
+            - true
+          type: boolean
         cantidad:
           description: Unidades compradas.
           examples:
@@ -340,9 +373,15 @@ components:
           format: int64
           type: integer
         costo_unitario:
-          description: "Costo por unidad, en pesos: neto con factura y bruto con boleta."
+          description: "Costo por unidad con el descuento aplicado, en pesos: sin IVA si es factura y la línea es afecta."
           examples:
             - 10000
+          format: int64
+          type: integer
+        descuento:
+          description: Descuento del proveedor, en porcentaje.
+          examples:
+            - 0
           format: int64
           type: integer
         producto_id:
@@ -351,13 +390,13 @@ components:
             - 3fa85f64-5717-4562-b3fc-2c963f66afa6
           type: string
         total:
-          description: Cantidad por valor unitario, en pesos.
+          description: Cantidad por valor unitario, menos el descuento, en pesos.
           examples:
             - 35700
           format: int64
           type: integer
         valor_unitario:
-          description: Valor pagado por unidad, en pesos. Con factura incluye IVA.
+          description: Precio por unidad antes del descuento, en pesos. Con factura incluye IVA si la línea es afecta.
           examples:
             - 11900
           format: int64
@@ -366,6 +405,8 @@ components:
         - producto_id
         - cantidad
         - valor_unitario
+        - descuento
+        - afecto_iva
         - costo_unitario
         - total
       type: object
@@ -422,6 +463,12 @@ components:
     NuevaLinea:
       additionalProperties: false
       properties:
+        afecto_iva:
+          default: true
+          description: Si el producto paga IVA. Si es falso, no se descuenta IVA aunque sea factura.
+          examples:
+            - true
+          type: boolean
         cantidad:
           description: Unidades compradas.
           examples:
@@ -429,6 +476,15 @@ components:
           format: int64
           maximum: 100000
           minimum: 1
+          type: integer
+        descuento:
+          default: 0
+          description: Descuento del proveedor, en porcentaje entero. Se aplica antes de descontar el IVA.
+          examples:
+            - 10
+          format: int64
+          maximum: 100
+          minimum: 0
           type: integer
         producto_id:
           description: Identificador del producto en el servicio de Productos. Se guarda tal como llega, sin comprobar que exista.
@@ -439,7 +495,7 @@ components:
           pattern: ^\S+$
           type: string
         valor_unitario:
-          description: Valor pagado por unidad, en pesos. Con factura se envía con IVA incluido.
+          description: Precio por unidad antes del descuento, en pesos. Con factura se envía con IVA incluido, si la línea es afecta.
           examples:
             - 11900
           format: int64
@@ -538,6 +594,12 @@ components:
           examples:
             - transferencia
           type: string
+        numero_documento:
+          description: Número de la factura o boleta. Es opcional.
+          examples:
+            - F-1234
+          maxLength: 50
+          type: string
         proveedor_id:
           description: Proveedor ya registrado.
           examples:
@@ -553,6 +615,15 @@ components:
             - boleta
           examples:
             - factura
+          type: string
+        ubicacion:
+          description: "Dónde ingresan los productos. Es opcional: si no se envía, la compra queda sin ubicación."
+          enum:
+            - bodega
+            - tienda
+            - tienda_movil
+          examples:
+            - bodega
           type: string
       required:
         - fecha
@@ -679,7 +750,7 @@ paths:
         - compras
       x-permiso: compras:consultar
     post:
-      description: Registra una compra con sus productos y calcula su costo. Con factura los valores se envían con IVA y el costo queda neto; con boleta queda bruto. No cambia el costo ni el stock en otros servicios.
+      description: Registra una compra con sus productos y calcula su costo. A cada línea se le aplica su descuento. Con factura los valores se envían con IVA y el costo queda neto, salvo en las líneas exentas; con boleta queda bruto. No cambia el costo ni el stock en otros servicios.
       operationId: registrar-compra
       requestBody:
         content:

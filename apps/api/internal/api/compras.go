@@ -21,10 +21,12 @@ type CompraResumen struct {
 	ProveedorNombre string `json:"proveedor_nombre" doc:"Nombre actual del proveedor." example:"Distribuidora de Ejemplo"`
 	MedioPago       string `json:"medio_pago" enum:"transferencia,efectivo,debito,credito" doc:"Cómo se pagó." example:"transferencia"`
 	TipoDocumento   string `json:"tipo_documento" enum:"factura,boleta" doc:"Documento que entregó el proveedor." example:"factura"`
+	NumeroDocumento string `json:"numero_documento,omitempty" doc:"Número de la factura o boleta. No viene si no se informó." example:"F-1234"`
+	Ubicacion       string `json:"ubicacion,omitempty" enum:"bodega,tienda,tienda_movil" doc:"Dónde ingresaron los productos. No viene si no se informó." example:"bodega"`
 	Unidades        int64  `json:"unidades" doc:"Suma de las cantidades." example:"3"`
 	Total           int64  `json:"total" doc:"Total pagado, en pesos." example:"35700"`
-	IVA             int64  `json:"iva" doc:"IVA incluido en el total, en pesos. Con boleta es 0: el costo queda bruto." example:"5700"`
-	CostoTotal      int64  `json:"costo_total" doc:"Costo de la compra, en pesos: neto con factura y bruto con boleta. Más el IVA da siempre el total." example:"30000"`
+	IVA             int64  `json:"iva" doc:"IVA de las líneas afectas incluido en el total, en pesos. Con boleta es 0: el costo queda bruto." example:"5700"`
+	CostoTotal      int64  `json:"costo_total" doc:"Costo de la compra, en pesos: con factura, sin el IVA de las líneas afectas; con boleta, bruto. Más el IVA da siempre el total." example:"30000"`
 }
 
 // Compra es el detalle de una compra.
@@ -37,24 +39,30 @@ type Compra struct {
 type Linea struct {
 	ProductoID    string `json:"producto_id" doc:"Identificador del producto en el servicio de Productos." example:"3fa85f64-5717-4562-b3fc-2c963f66afa6"`
 	Cantidad      int64  `json:"cantidad" doc:"Unidades compradas." example:"3"`
-	ValorUnitario int64  `json:"valor_unitario" doc:"Valor pagado por unidad, en pesos. Con factura incluye IVA." example:"11900"`
-	CostoUnitario int64  `json:"costo_unitario" doc:"Costo por unidad, en pesos: neto con factura y bruto con boleta." example:"10000"`
-	Total         int64  `json:"total" doc:"Cantidad por valor unitario, en pesos." example:"35700"`
+	ValorUnitario int64  `json:"valor_unitario" doc:"Precio por unidad antes del descuento, en pesos. Con factura incluye IVA si la línea es afecta." example:"11900"`
+	Descuento     int64  `json:"descuento" doc:"Descuento del proveedor, en porcentaje." example:"0"`
+	AfectoIVA     bool   `json:"afecto_iva" doc:"Si el producto paga IVA." example:"true"`
+	CostoUnitario int64  `json:"costo_unitario" doc:"Costo por unidad con el descuento aplicado, en pesos: sin IVA si es factura y la línea es afecta." example:"10000"`
+	Total         int64  `json:"total" doc:"Cantidad por valor unitario, menos el descuento, en pesos." example:"35700"`
 }
 
 // RegistrarCompraBody no incluye los montos calculados: los pone el servicio.
 type RegistrarCompraBody struct {
-	Fecha         string       `json:"fecha" format:"date" doc:"Día de la compra." example:"2027-01-15"`
-	ProveedorID   string       `json:"proveedor_id" format:"uuid" minLength:"36" maxLength:"36" doc:"Proveedor ya registrado." example:"3fa85f64-5717-4562-b3fc-2c963f66afa6"`
-	MedioPago     string       `json:"medio_pago" enum:"transferencia,efectivo,debito,credito" doc:"Cómo se pagó." example:"transferencia"`
-	TipoDocumento string       `json:"tipo_documento" enum:"factura,boleta" doc:"Documento que entregó el proveedor. Define si el costo queda neto o bruto." example:"factura"`
-	Lineas        []NuevaLinea `json:"lineas" nullable:"false" minItems:"1" maxItems:"200" doc:"Productos comprados."`
+	Fecha           string       `json:"fecha" format:"date" doc:"Día de la compra." example:"2027-01-15"`
+	ProveedorID     string       `json:"proveedor_id" format:"uuid" minLength:"36" maxLength:"36" doc:"Proveedor ya registrado." example:"3fa85f64-5717-4562-b3fc-2c963f66afa6"`
+	MedioPago       string       `json:"medio_pago" enum:"transferencia,efectivo,debito,credito" doc:"Cómo se pagó." example:"transferencia"`
+	TipoDocumento   string       `json:"tipo_documento" enum:"factura,boleta" doc:"Documento que entregó el proveedor. Define si el costo queda neto o bruto." example:"factura"`
+	NumeroDocumento string       `json:"numero_documento,omitempty" maxLength:"50" doc:"Número de la factura o boleta. Es opcional." example:"F-1234"`
+	Ubicacion       string       `json:"ubicacion,omitempty" enum:"bodega,tienda,tienda_movil" doc:"Dónde ingresan los productos. Es opcional: si no se envía, la compra queda sin ubicación." example:"bodega"`
+	Lineas          []NuevaLinea `json:"lineas" nullable:"false" minItems:"1" maxItems:"200" doc:"Productos comprados."`
 }
 
 type NuevaLinea struct {
 	ProductoID    string `json:"producto_id" minLength:"1" maxLength:"100" pattern:"^\\S+$" doc:"Identificador del producto en el servicio de Productos. Se guarda tal como llega, sin comprobar que exista." example:"3fa85f64-5717-4562-b3fc-2c963f66afa6"`
 	Cantidad      int64  `json:"cantidad" minimum:"1" maximum:"100000" doc:"Unidades compradas." example:"3"`
-	ValorUnitario int64  `json:"valor_unitario" minimum:"1" maximum:"100000000" doc:"Valor pagado por unidad, en pesos. Con factura se envía con IVA incluido." example:"11900"`
+	ValorUnitario int64  `json:"valor_unitario" minimum:"1" maximum:"100000000" doc:"Precio por unidad antes del descuento, en pesos. Con factura se envía con IVA incluido, si la línea es afecta." example:"11900"`
+	Descuento     int64  `json:"descuento,omitempty" minimum:"0" maximum:"100" default:"0" doc:"Descuento del proveedor, en porcentaje entero. Se aplica antes de descontar el IVA." example:"10"`
+	AfectoIVA     *bool  `json:"afecto_iva,omitempty" default:"true" doc:"Si el producto paga IVA. Si es falso, no se descuenta IVA aunque sea factura." example:"true"`
 }
 
 type RegistrarCompraInput struct {
@@ -105,7 +113,7 @@ func (m *manejadores) registrarCompras(contrato huma.API) {
 		Method:        http.MethodPost,
 		Path:          "/api/compras",
 		Summary:       "Registra una compra",
-		Description:   "Registra una compra con sus productos y calcula su costo. Con factura los valores se envían con IVA y el costo queda neto; con boleta queda bruto. No cambia el costo ni el stock en otros servicios.",
+		Description:   "Registra una compra con sus productos y calcula su costo. A cada línea se le aplica su descuento. Con factura los valores se envían con IVA y el costo queda neto, salvo en las líneas exentas; con boleta queda bruto. No cambia el costo ni el stock en otros servicios.",
 		Tags:          etiquetas,
 		DefaultStatus: http.StatusCreated,
 	}), m.registrarCompra)
@@ -140,11 +148,13 @@ func (m *manejadores) listarCompras(ctx context.Context, entrada *ListarComprasI
 
 func (m *manejadores) registrarCompra(ctx context.Context, entrada *RegistrarCompraInput) (*RegistrarCompraOutput, error) {
 	compra, err := m.servicio.RegistrarCompra(ctx, service.NuevaCompra{
-		Fecha:         fecha(entrada.Body.Fecha),
-		ProveedorID:   normalizarID(entrada.Body.ProveedorID),
-		MedioPago:     entrada.Body.MedioPago,
-		TipoDocumento: entrada.Body.TipoDocumento,
-		Lineas:        convertir(entrada.Body.Lineas, func(l NuevaLinea) service.NuevaLinea { return service.NuevaLinea(l) }),
+		Fecha:           fecha(entrada.Body.Fecha),
+		ProveedorID:     normalizarID(entrada.Body.ProveedorID),
+		MedioPago:       entrada.Body.MedioPago,
+		TipoDocumento:   entrada.Body.TipoDocumento,
+		NumeroDocumento: entrada.Body.NumeroDocumento,
+		Ubicacion:       entrada.Body.Ubicacion,
+		Lineas:          convertir(entrada.Body.Lineas, lineaADominio),
 	})
 	if err != nil {
 		return nil, errorDeDominio(err)
@@ -160,6 +170,18 @@ func (m *manejadores) obtenerCompra(ctx context.Context, entrada *CompraRuta) (*
 	return &CompraOutput{Body: compraDesdeDominio(compra)}, nil
 }
 
+// lineaADominio pasa la línea al service. AfectoIVA es un puntero para distinguir
+// false de no enviado; Huma ya puso el valor por defecto, así que nunca es nil.
+func lineaADominio(l NuevaLinea) service.NuevaLinea {
+	return service.NuevaLinea{
+		ProductoID:    l.ProductoID,
+		Cantidad:      l.Cantidad,
+		ValorUnitario: l.ValorUnitario,
+		Descuento:     l.Descuento,
+		AfectoIVA:     *l.AfectoIVA,
+	}
+}
+
 func resumenDesdeDominio(c store.Compra) CompraResumen {
 	return CompraResumen{
 		ID:              c.ID,
@@ -169,6 +191,8 @@ func resumenDesdeDominio(c store.Compra) CompraResumen {
 		ProveedorNombre: c.ProveedorNombre,
 		MedioPago:       c.MedioPago,
 		TipoDocumento:   c.TipoDocumento,
+		NumeroDocumento: c.NumeroDocumento,
+		Ubicacion:       c.Ubicacion,
 		Unidades:        c.Unidades,
 		Total:           c.Total,
 		IVA:             c.IVA,

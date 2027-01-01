@@ -20,6 +20,8 @@ type datosLinea struct {
 	ProductoID    string `json:"producto_id"`
 	Cantidad      int64  `json:"cantidad"`
 	ValorUnitario int64  `json:"valor_unitario"`
+	Descuento     int64  `json:"descuento"`
+	AfectoIVA     bool   `json:"afecto_iva"`
 	CostoUnitario int64  `json:"costo_unitario"`
 	Total         int64  `json:"total"`
 }
@@ -32,6 +34,8 @@ type datosCompra struct {
 	ProveedorNombre string       `json:"proveedor_nombre"`
 	MedioPago       string       `json:"medio_pago"`
 	TipoDocumento   string       `json:"tipo_documento"`
+	NumeroDocumento *string      `json:"numero_documento"`
+	Ubicacion       *string      `json:"ubicacion"`
 	Unidades        int64        `json:"unidades"`
 	Total           int64        `json:"total"`
 	IVA             int64        `json:"iva"`
@@ -39,10 +43,25 @@ type datosCompra struct {
 	Lineas          []datosLinea `json:"lineas"`
 }
 
+// String muestra el número, la ubicación, el descuento y la exención solo cuando
+// los hay.
 func (c datosCompra) String() string {
 	texto := fmt.Sprintf("n.º %d · %s · %s · %s · %s · %d u · total %d = costo %d + IVA %d", c.Numero, c.Fecha, c.ProveedorNombre, c.TipoDocumento, c.MedioPago, c.Unidades, c.Total, c.CostoTotal, c.IVA)
+	if c.NumeroDocumento != nil {
+		texto += fmt.Sprintf(" · documento %q", *c.NumeroDocumento)
+	}
+	if c.Ubicacion != nil {
+		texto += fmt.Sprintf(" · en %q", *c.Ubicacion)
+	}
 	for _, l := range c.Lineas {
-		texto += fmt.Sprintf(" · [%s: %d × %d = %d, costo %d]", l.ProductoID, l.Cantidad, l.ValorUnitario, l.Total, l.CostoUnitario)
+		detalle := ""
+		if l.Descuento != 0 {
+			detalle += fmt.Sprintf(" - %d %%", l.Descuento)
+		}
+		if !l.AfectoIVA {
+			detalle += " exenta"
+		}
+		texto += fmt.Sprintf(" · [%s: %d × %d%s = %d, costo %d]", l.ProductoID, l.Cantidad, l.ValorUnitario, detalle, l.Total, l.CostoUnitario)
 	}
 	return texto
 }
@@ -89,6 +108,26 @@ func TestComprasReal(t *testing.T) {
 	r = cliente.exigir(200, http.MethodGet, "/api/compras/"+strings.ToUpper(primera.ID), nil, &leida)
 	i.linea("leer con el id en mayúsculas: %s → %s", r, leida)
 
+	i.seccion("Descuento, exentas, número y ubicación")
+	conDescuento := con(lineaCompra(productoA, 2, 11900), "descuento", 10)
+	sinIVA := con(lineaCompra(productoB, 1, 5000), "afecto_iva", false)
+	for _, caso := range []struct {
+		nombre string
+		cuerpo map[string]any
+	}{
+		{"factura, 2 × 11.900 con 10 %", compra(editorial.ID, "2027-05-01", "factura", conDescuento)},
+		{"boleta, 2 × 11.900 con 10 %", compra(editorial.ID, "2027-05-02", "boleta", conDescuento)},
+		{"factura con una línea afecta y otra exenta", compra(editorial.ID, "2027-05-03", "factura", con(lineaCompra(productoA, 1, 11900), "afecto_iva", true), sinIVA)},
+		{"descuento de 100 %", compra(editorial.ID, "2027-05-04", "factura", con(lineaCompra(productoA, 1, 1000), "descuento", 100))},
+		{"afecto_iva y descuento en null valen lo mismo que no enviarlos", compra(editorial.ID, "2027-05-05", "factura", map[string]any{"producto_id": productoA, "cantidad": 1, "valor_unitario": 11900, "afecto_iva": nil, "descuento": nil})},
+		{"con número y ubicación", con(con(compra(editorial.ID, "2027-05-05", "boleta", sinIVA), "numero_documento", " F-1234 "), "ubicacion", "tienda_movil")},
+	} {
+		r = cliente.exigir(201, http.MethodPost, "/api/compras", caso.cuerpo, &creada)
+		i.linea("%s: %s → %s", caso.nombre, r, creada)
+	}
+	r = cliente.exigir(200, http.MethodGet, "/api/compras/"+creada.ID, nil, &leida)
+	i.linea("leer la última: %s → %s", r, leida)
+
 	i.seccion("Rechazos al registrar")
 	valida := compra(editorial.ID, "2027-03-01", "factura", lineaCompra(productoA, 1, 1000))
 	alCrear := func(nombre string, cuerpo any, estado int, campo string) rechazo {
@@ -110,6 +149,12 @@ func TestComprasReal(t *testing.T) {
 		alCrear("valor con decimales", conLinea(lineaCompra(productoA, 1, 99.5)), 422, "body.lineas[1].valor_unitario"),
 		alCrear("valor como texto", conLinea(lineaCompra(productoA, 1, "1000")), 422, "body.lineas[1].valor_unitario"),
 		alCrear("valor sobre el máximo", conLinea(lineaCompra(productoA, 1, 100000001)), 422, "body.lineas[1].valor_unitario"),
+		alCrear("descuento negativo", conLinea(con(lineaCompra(productoA, 1, 1000), "descuento", -1)), 422, "body.lineas[1].descuento"),
+		alCrear("descuento sobre 100", conLinea(con(lineaCompra(productoA, 1, 1000), "descuento", 101)), 422, "body.lineas[1].descuento"),
+		alCrear("descuento con decimales", conLinea(con(lineaCompra(productoA, 1, 1000), "descuento", 12.5)), 422, "body.lineas[1].descuento"),
+		alCrear("afecto_iva como texto", conLinea(con(lineaCompra(productoA, 1, 1000), "afecto_iva", "no")), 422, "body.lineas[1].afecto_iva"),
+		alCrear("ubicación inventada", con(valida, "ubicacion", "camioneta"), 422, "body.ubicacion"),
+		alCrear("número de documento de 51 letras", con(valida, "numero_documento", strings.Repeat("1", 51)), 422, "body.numero_documento"),
 		alCrear("línea sin cantidad", conLinea(con(lineaCompra(productoA, 1, 1), "cantidad", nil)), 422, "body.lineas[1].cantidad"),
 		alCrear("producto con espacios", conLinea(lineaCompra("a b", 1, 1000)), 422, "body.lineas[1].producto_id"),
 		alCrear("producto de 101 letras", conLinea(lineaCompra(strings.Repeat("a", 101), 1, 1000)), 422, "body.lineas[1].producto_id"),

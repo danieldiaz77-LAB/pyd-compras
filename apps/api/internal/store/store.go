@@ -21,31 +21,36 @@ type Proveedor struct {
 	ActualizadoEn time.Time
 }
 
-// Linea es un producto de una compra. Los montos van en pesos. El producto
-// pertenece al servicio de Productos y su id se guarda tal como llega.
+// Linea es un producto de una compra. Los montos van en pesos y Descuento es un
+// porcentaje entero. El producto pertenece al servicio de Productos y su id se
+// guarda tal como llega.
 type Linea struct {
 	ProductoID    string
 	Cantidad      int64
 	ValorUnitario int64
+	Descuento     int64
+	AfectoIVA     bool
 	CostoUnitario int64
 	Total         int64
 }
 
 // Compra es una compra registrada, con sus montos ya calculados. Fecha es un día,
-// sin hora.
+// sin hora. Ubicacion y NumeroDocumento quedan vacíos si no se informaron.
 type Compra struct {
-	ID            string
-	Numero        int64
-	Fecha         time.Time
-	ProveedorID   string
-	MedioPago     string
-	TipoDocumento string
-	Lineas        []Linea
-	Unidades      int64
-	Total         int64
-	IVA           int64
-	CostoTotal    int64
-	CreadoEn      time.Time
+	ID              string
+	Numero          int64
+	Fecha           time.Time
+	ProveedorID     string
+	MedioPago       string
+	TipoDocumento   string
+	NumeroDocumento string
+	Ubicacion       string
+	Lineas          []Linea
+	Unidades        int64
+	Total           int64
+	IVA             int64
+	CostoTotal      int64
+	CreadoEn        time.Time
 
 	// ProveedorNombre es el nombre actual del proveedor. Lo completa el store al
 	// leer; no se guarda con la compra.

@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Registra una compra
-         * @description Registra una compra con sus productos y calcula su costo. Con factura los valores se envían con IVA y el costo queda neto; con boleta queda bruto. No cambia el costo ni el stock en otros servicios.
+         * @description Registra una compra con sus productos y calcula su costo. A cada línea se le aplica su descuento. Con factura los valores se envían con IVA y el costo queda neto, salvo en las líneas exentas; con boleta queda bruto. No cambia el costo ni el stock en otros servicios.
          */
         post: operations["registrar-compra"];
         delete?: never;
@@ -172,7 +172,7 @@ export interface components {
             readonly $schema?: string;
             /**
              * Format: int64
-             * @description Costo de la compra, en pesos: neto con factura y bruto con boleta. Más el IVA da siempre el total.
+             * @description Costo de la compra, en pesos: con factura, sin el IVA de las líneas afectas; con boleta, bruto. Más el IVA da siempre el total.
              * @example 30000
              */
             costo_total: number;
@@ -195,7 +195,7 @@ export interface components {
             id: string;
             /**
              * Format: int64
-             * @description IVA incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
+             * @description IVA de las líneas afectas incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
              * @example 5700
              */
             iva: number;
@@ -214,6 +214,11 @@ export interface components {
              */
             numero: number;
             /**
+             * @description Número de la factura o boleta. No viene si no se informó.
+             * @example F-1234
+             */
+            numero_documento?: string;
+            /**
              * Format: uuid
              * @description Proveedor de la compra.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -237,6 +242,12 @@ export interface components {
              */
             total: number;
             /**
+             * @description Dónde ingresaron los productos. No viene si no se informó.
+             * @example bodega
+             * @enum {string}
+             */
+            ubicacion?: "bodega" | "tienda" | "tienda_movil";
+            /**
              * Format: int64
              * @description Suma de las cantidades.
              * @example 3
@@ -246,7 +257,7 @@ export interface components {
         CompraResumen: {
             /**
              * Format: int64
-             * @description Costo de la compra, en pesos: neto con factura y bruto con boleta. Más el IVA da siempre el total.
+             * @description Costo de la compra, en pesos: con factura, sin el IVA de las líneas afectas; con boleta, bruto. Más el IVA da siempre el total.
              * @example 30000
              */
             costo_total: number;
@@ -264,7 +275,7 @@ export interface components {
             id: string;
             /**
              * Format: int64
-             * @description IVA incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
+             * @description IVA de las líneas afectas incluido en el total, en pesos. Con boleta es 0: el costo queda bruto.
              * @example 5700
              */
             iva: number;
@@ -280,6 +291,11 @@ export interface components {
              * @example 1
              */
             numero: number;
+            /**
+             * @description Número de la factura o boleta. No viene si no se informó.
+             * @example F-1234
+             */
+            numero_documento?: string;
             /**
              * Format: uuid
              * @description Proveedor de la compra.
@@ -303,6 +319,12 @@ export interface components {
              * @example 35700
              */
             total: number;
+            /**
+             * @description Dónde ingresaron los productos. No viene si no se informó.
+             * @example bodega
+             * @enum {string}
+             */
+            ubicacion?: "bodega" | "tienda" | "tienda_movil";
             /**
              * Format: int64
              * @description Suma de las cantidades.
@@ -388,6 +410,11 @@ export interface components {
         };
         Linea: {
             /**
+             * @description Si el producto paga IVA.
+             * @example true
+             */
+            afecto_iva: boolean;
+            /**
              * Format: int64
              * @description Unidades compradas.
              * @example 3
@@ -395,10 +422,16 @@ export interface components {
             cantidad: number;
             /**
              * Format: int64
-             * @description Costo por unidad, en pesos: neto con factura y bruto con boleta.
+             * @description Costo por unidad con el descuento aplicado, en pesos: sin IVA si es factura y la línea es afecta.
              * @example 10000
              */
             costo_unitario: number;
+            /**
+             * Format: int64
+             * @description Descuento del proveedor, en porcentaje.
+             * @example 0
+             */
+            descuento: number;
             /**
              * @description Identificador del producto en el servicio de Productos.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -406,13 +439,13 @@ export interface components {
             producto_id: string;
             /**
              * Format: int64
-             * @description Cantidad por valor unitario, en pesos.
+             * @description Cantidad por valor unitario, menos el descuento, en pesos.
              * @example 35700
              */
             total: number;
             /**
              * Format: int64
-             * @description Valor pagado por unidad, en pesos. Con factura incluye IVA.
+             * @description Precio por unidad antes del descuento, en pesos. Con factura incluye IVA si la línea es afecta.
              * @example 11900
              */
             valor_unitario: number;
@@ -451,11 +484,24 @@ export interface components {
         };
         NuevaLinea: {
             /**
+             * @description Si el producto paga IVA. Si es falso, no se descuenta IVA aunque sea factura.
+             * @default true
+             * @example true
+             */
+            afecto_iva: boolean;
+            /**
              * Format: int64
              * @description Unidades compradas.
              * @example 3
              */
             cantidad: number;
+            /**
+             * Format: int64
+             * @description Descuento del proveedor, en porcentaje entero. Se aplica antes de descontar el IVA.
+             * @default 0
+             * @example 10
+             */
+            descuento: number;
             /**
              * @description Identificador del producto en el servicio de Productos. Se guarda tal como llega, sin comprobar que exista.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -463,7 +509,7 @@ export interface components {
             producto_id: string;
             /**
              * Format: int64
-             * @description Valor pagado por unidad, en pesos. Con factura se envía con IVA incluido.
+             * @description Precio por unidad antes del descuento, en pesos. Con factura se envía con IVA incluido, si la línea es afecta.
              * @example 11900
              */
             valor_unitario: number;
@@ -535,6 +581,11 @@ export interface components {
              */
             medio_pago: "transferencia" | "efectivo" | "debito" | "credito";
             /**
+             * @description Número de la factura o boleta. Es opcional.
+             * @example F-1234
+             */
+            numero_documento?: string;
+            /**
              * Format: uuid
              * @description Proveedor ya registrado.
              * @example 3fa85f64-5717-4562-b3fc-2c963f66afa6
@@ -546,6 +597,12 @@ export interface components {
              * @enum {string}
              */
             tipo_documento: "factura" | "boleta";
+            /**
+             * @description Dónde ingresan los productos. Es opcional: si no se envía, la compra queda sin ubicación.
+             * @example bodega
+             * @enum {string}
+             */
+            ubicacion?: "bodega" | "tienda" | "tienda_movil";
         };
         SaludBody: {
             /**
